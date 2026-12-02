@@ -43,6 +43,9 @@
     --red: #ff5a5f;
     --mono: ui-monospace, "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
     --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --drawer-w: 312px;
+    --drawer-gap: 20px;
+    --drawer-reserve: 0px;
   }
   * { box-sizing: border-box; }
   html, body {
@@ -167,13 +170,19 @@
     left: 24px;
     bottom: 20px;
     z-index: 10;
-    width: 316px;
+    width: 300px;
     padding: 10px 12px 9px;
     border-radius: 12px;
     background: var(--panel);
     border: 1px solid var(--panel-border);
     backdrop-filter: blur(12px);
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+  body.pre-start #chartCard {
+    opacity: 0;
+    transform: translateY(12px);
     pointer-events: none;
   }
   .chart-head {
@@ -266,8 +275,8 @@
   #drawerToggle {
     position: fixed;
     top: 20px;
-    right: 20px;
-    z-index: 25;
+    right: var(--drawer-gap);
+    z-index: 40;
     display: inline-flex;
     align-items: center;
     gap: 7px;
@@ -291,11 +300,11 @@
   #drawer {
     position: fixed;
     top: 62px;
-    right: 20px;
+    right: var(--drawer-gap);
     bottom: 20px;
-    width: 324px;
+    width: var(--drawer-w);
     max-height: calc(100vh - 82px);
-    z-index: 20;
+    z-index: 35;
     display: flex;
     flex-direction: column;
     border-radius: 14px;
@@ -303,11 +312,12 @@
     border: 1px solid var(--panel-border);
     backdrop-filter: blur(16px);
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
-    transition: transform 0.22s ease, opacity 0.22s ease;
+    transition: transform 0.22s ease, opacity 0.22s ease, visibility 0.22s ease;
   }
   #drawer.collapsed {
     transform: translateX(360px);
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
   }
   .drawer-scroll {
@@ -469,36 +479,57 @@
     color: var(--dim);
   }
 
-  /* ---------- Back Link & Start Overlay ---------- */
-  .back-pill {
+  /* ---------- Back Link, YouTube Link & Start Overlay ---------- */
+  .top-pills {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+    pointer-events: auto;
+  }
+  .back-pill, .yt-pill {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    margin-bottom: 10px;
     padding: 5px 10px;
     border-radius: 999px;
-    background: rgba(11, 15, 23, 0.78);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    color: var(--muted);
     font: 600 10.5px/1 var(--mono);
     letter-spacing: 0.06em;
     text-transform: uppercase;
     text-decoration: none;
+    white-space: nowrap;
     pointer-events: auto;
     backdrop-filter: blur(8px);
-    transition: color 0.15s, border-color 0.15s;
+    transition: color 0.15s, border-color 0.15s, background 0.15s;
+  }
+  .back-pill {
+    background: rgba(11, 15, 23, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--muted);
   }
   .back-pill:hover {
     color: var(--ink);
     border-color: rgba(91, 192, 255, 0.5);
   }
+  .yt-pill {
+    gap: 5px;
+    background: rgba(255, 68, 79, 0.16);
+    border: 1px solid rgba(255, 90, 95, 0.45);
+    color: #ffadb0;
+  }
+  .yt-pill:hover {
+    background: rgba(255, 68, 79, 0.28);
+    border-color: rgba(255, 110, 115, 0.78);
+    color: #fff;
+  }
 
   #startOverlay {
     position: fixed;
-    left: 50%;
+    left: calc((100vw - var(--drawer-reserve)) / 2);
     bottom: 24px;
     transform: translateX(-50%);
-    width: min(500px, calc(100vw - 28px));
+    width: min(490px, calc(100vw - var(--drawer-reserve) - 36px));
     z-index: 30;
     padding: 16px 18px;
     border-radius: 16px;
@@ -610,18 +641,47 @@
     z-index: 60;
   }
 
+  @media (min-width: 768px) {
+    body.drawer-open {
+      --drawer-reserve: calc(var(--drawer-w) + var(--drawer-gap));
+    }
+  }
+
+  @media (min-width: 1241px) {
+    body.drawer-open #hintPill {
+      left: calc(324px + (100vw - 324px - var(--drawer-reserve)) / 2);
+    }
+  }
+
+  @media (min-width: 768px) and (max-width: 1240px) {
+    :root {
+      --drawer-w: 276px;
+      --drawer-gap: 16px;
+    }
+    #chartCard { left: 16px; width: 256px; }
+    #hintPill { font-size: 10px; padding: 5px 10px; }
+    body.drawer-open #hintPill {
+      left: calc(272px + (100vw - 272px - var(--drawer-reserve)) / 2);
+    }
+  }
+
+  @media (max-width: 920px) {
+    #hintPill { display: none; }
+  }
+
   @media (max-width: 767px) {
     #hudTopLeft { top: 14px; left: 14px; right: 110px; }
+    .top-pills { gap: 6px; margin-bottom: 8px; }
+    .back-pill, .yt-pill { padding: 4px 8px; font-size: 9.5px; letter-spacing: 0.04em; }
     .metrics { gap: 14px; margin-top: 10px; }
     .greed-bar { width: 84px; }
     #chartCard { left: 14px; bottom: 14px; width: calc(100vw - 28px); max-width: 320px; }
     #historyCanvas { height: 74px; }
-    #hintPill { display: none; }
     #drawerToggle { top: 14px; right: 14px; }
     #drawer { top: 54px; right: 14px; left: 14px; width: auto; max-height: calc(100vh - 68px); }
-    #drawer.collapsed { transform: translateY(-20px); }
+    #drawer.collapsed { transform: translateY(-20px); visibility: hidden; }
     #patchInspector { left: 14px; bottom: 146px; }
-    #startOverlay { bottom: 14px; padding: 14px; }
+    #startOverlay { bottom: 14px; padding: 14px; width: calc(100vw - 28px); }
     .world-cards { grid-template-columns: 1fr; gap: 6px; }
   }
 </style>
@@ -634,12 +694,15 @@
 }
 </script>
 </head>
-<body>
+<body class="pre-start">
 <div id="errBox">WebGL could not initialize in this browser. Please enable hardware acceleration or open on a WebGL-supported device.</div>
 <div id="stageWrap"></div>
 
 <div id="hudTopLeft">
-  <a class="back-pill" href="../">← Nullarium</a>
+  <div class="top-pills">
+    <a class="back-pill" href="../">← Nullarium</a>
+    <a class="yt-pill" href="https://www.youtube.com/@Nullariumm" target="_blank" rel="noopener">▶ Watch Episode 1</a>
+  </div>
   <div class="brand-row">
     <img src="../logo.png" alt="Nullarium Logo">
     <div>
@@ -691,7 +754,7 @@
   <canvas id="historyCanvas"></canvas>
 </div>
 
-<div id="hintPill" style="display:none">Drag to orbit · Scroll to zoom · Click a tile to inspect · Space to pause</div>
+<div id="hintPill" style="display:none">Drag: orbit · Scroll: zoom · Click tile · Space: pause</div>
 
 <div id="startOverlay">
   <div class="so-head">
@@ -716,9 +779,9 @@
   <button type="button" id="btnStartSim">▶ Start Simulation</button>
 </div>
 
-<button id="drawerToggle" type="button">⚙ Controls</button>
+<button id="drawerToggle" type="button" aria-expanded="false" aria-controls="drawer">⚙ Controls</button>
 
-<aside id="drawer">
+<aside id="drawer" class="collapsed">
   <div class="drawer-scroll">
     <div class="sec">
       <div class="sec-title"><span>Playback</span><span id="speedReadout">15 t/s</span></div>
@@ -809,6 +872,13 @@
     <div class="footer-note">nullarium.dev · Re-running reality in code</div>
   </div>
 </aside>
+<script>
+if (window.innerWidth >= 768) {
+  document.getElementById('drawer').classList.remove('collapsed');
+  document.body.classList.add('drawer-open');
+  document.getElementById('drawerToggle').setAttribute('aria-expanded', 'true');
+}
+</script>
 
 <script type="module">
 import * as THREE from 'three';
@@ -1498,13 +1568,28 @@ document.getElementById('piClose').addEventListener('click', () => {
 // ---------- UI Wiring ----------
 const drawer = document.getElementById('drawer');
 const drawerToggle = document.getElementById('drawerToggle');
-if (window.innerWidth < 768) drawer.classList.add('collapsed');
-drawerToggle.addEventListener('click', () => drawer.classList.toggle('collapsed'));
+const desktopMq = window.matchMedia('(min-width: 768px)');
+function syncDrawerState() {
+  const isOpen = !drawer.classList.contains('collapsed');
+  document.body.classList.toggle('drawer-open', isOpen && desktopMq.matches);
+  drawerToggle.setAttribute('aria-expanded', String(isOpen));
+}
+if (!desktopMq.matches) drawer.classList.add('collapsed');
+syncDrawerState();
+drawerToggle.addEventListener('click', () => {
+  drawer.classList.toggle('collapsed');
+  syncDrawerState();
+});
+desktopMq.addEventListener('change', (e) => {
+  if (!e.matches) drawer.classList.add('collapsed');
+  syncDrawerState();
+});
 
 const startOverlay = document.getElementById('startOverlay');
 const hintPill = document.getElementById('hintPill');
 const dismissStartOverlay = () => {
   startOverlay.classList.add('hidden');
+  document.body.classList.remove('pre-start');
   hintPill.style.display = '';
 };
 

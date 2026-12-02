@@ -86,6 +86,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 12px;
     padding: 22px 0;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   }
@@ -117,6 +118,7 @@
     font: 600 12px/1 var(--mono);
     letter-spacing: 0.06em;
     text-transform: uppercase;
+    white-space: nowrap;
     transition: color 0.15s;
   }
   nav a:hover { color: var(--cyan); }
@@ -254,15 +256,14 @@
     object-fit: cover;
   }
   .badge {
-    position: absolute;
-    top: 12px;
-    left: 12px;
-    padding: 5px 10px;
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 9px;
     border-radius: 999px;
     font: 700 10px/1 var(--mono);
-    letter-spacing: 0.09em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    backdrop-filter: blur(8px);
+    white-space: nowrap;
   }
   .badge.live {
     background: rgba(8, 34, 24, 0.88);
@@ -326,12 +327,19 @@
     flex-direction: column;
     flex: 1;
   }
+  .card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
   .card-ep {
     font: 700 11px/1 var(--mono);
     letter-spacing: 0.1em;
     color: var(--cyan);
     text-transform: uppercase;
-    margin-bottom: 8px;
   }
   .card.soon .card-ep { color: var(--amber); }
   .card h3 {
@@ -402,9 +410,20 @@
   footer a:hover { color: var(--ink); }
 
   @media (max-width: 767px) {
+    .wrap { padding: 0 16px; }
+    header {
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 0;
+    }
+    nav {
+      gap: 18px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
     .hero { padding: 44px 0 32px; }
     .grid { grid-template-columns: 1fr; }
-    nav { gap: 14px; }
   }
 </style>
 </head>
@@ -453,10 +472,12 @@
       <article class="card live">
         <div class="card-media">
           <img src="./og-cover.png" alt="Episode 1: The Tragedy of the Commons 3D simulation">
-          <span class="badge live">Live · 3D Interactive</span>
         </div>
         <div class="card-body">
-          <div class="card-ep">Episode 01</div>
+          <div class="card-meta">
+            <div class="card-ep">Episode 01</div>
+            <span class="badge live">Live · 3D Interactive</span>
+          </div>
           <h3>The Tragedy of the Commons</h3>
           <p>1,000 creatures on a 16×16 board. Change one dispersal rule: 50/50 worlds survive when offspring stay near home, and 0/50 survive when they scatter.</p>
           <div class="tags">
@@ -481,10 +502,12 @@
             </div>
             <div class="ep2-caption">Enforcers · Bystanders · Cheaters</div>
           </div>
-          <span class="badge soon">In Development · Next Episode</span>
         </div>
         <div class="card-body">
-          <div class="card-ep">Episode 02</div>
+          <div class="card-meta">
+            <div class="card-ep">Episode 02</div>
+            <span class="badge soon">In Development · Next Episode</span>
+          </div>
           <h3>Altruistic Punishment</h3>
           <p>We add a second inherited gene to Scattered World: spending your own energy to punish greedy neighbors. Can enforcers save it, or do passive bystanders doom everyone?</p>
           <div class="tags">
