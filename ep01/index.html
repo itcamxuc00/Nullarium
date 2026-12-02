@@ -1,0 +1,1786 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nullarium · Ep. 01 Interactive 3D Simulation</title>
+<meta name="description" content="Re-running reality in code. Interactive 3D Tragedy of the Commons simulation from Nullarium Episode 1 — adjust dispersal, mutation, and regrowth live.">
+<link rel="canonical" href="https://nullarium.dev/ep01/">
+
+<!-- Open Graph / Facebook / Discord / Reddit link previews -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nullarium">
+<meta property="og:url" content="https://nullarium.dev/ep01/">
+<meta property="og:title" content="Ep. 01 · I changed 1 rule. All 50 worlds died.">
+<meta property="og:description" content="An interactive 3D evolution simulator. Two identical worlds, one rule apart: 50/50 survived, 0/50 survived. Change dispersal, greed and mutation and watch it happen live.">
+<meta property="og:image" content="https://nullarium.dev/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A lone red creature on the last patch of grass in a dying simulated world.">
+<meta property="og:locale" content="en_US">
+
+<!-- Twitter / X -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Ep. 01 · I changed 1 rule. All 50 worlds died.">
+<meta name="twitter:description" content="An interactive 3D evolution simulator. Two identical worlds, one rule apart: 50/50 survived, 0/50 survived.">
+<meta name="twitter:image" content="https://nullarium.dev/og-cover.png">
+
+<meta name="theme-color" content="#080a0f">
+<link rel="icon" type="image/png" sizes="48x48" href="../favicon-48.png">
+<link rel="icon" type="image/png" sizes="180x180" href="../favicon-180.png">
+<link rel="apple-touch-icon" sizes="180x180" href="../favicon-180.png">
+<style>
+  :root {
+    --bg: #080a0f;
+    --panel: rgba(11, 15, 23, 0.80);
+    --panel-border: rgba(255, 255, 255, 0.11);
+    --ink: #f2f4f8;
+    --muted: #98a2b3;
+    --dim: #667085;
+    --accent: #52d1a2;
+    --blue: #5bc0ff;
+    --amber: #ffb03a;
+    --red: #ff5a5f;
+    --mono: ui-monospace, "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    font: 13px/1.45 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  #stageWrap {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+  }
+  canvas.webgl {
+    display: block;
+    width: 100%;
+    height: 100%;
+    outline: none;
+    cursor: grab;
+  }
+  canvas.webgl:active { cursor: grabbing; }
+
+  /* ---------- Top-Left Frameless HUD ---------- */
+  #hudTopLeft {
+    position: fixed;
+    top: 20px;
+    left: 24px;
+    z-index: 10;
+    pointer-events: none;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+  }
+  .brand-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-row img {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid rgba(91, 192, 255, 0.35);
+    box-shadow: 0 0 12px rgba(82, 209, 162, 0.25);
+  }
+  .brand-kicker {
+    font: 700 11px/1 var(--mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--blue);
+  }
+  .brand-sub {
+    margin-top: 3px;
+    font: 500 11px/1 var(--mono);
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  .status-pill {
+    margin-left: 6px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font: 700 10px/1 var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border: 1px solid rgba(82, 209, 162, 0.35);
+    background: rgba(82, 209, 162, 0.12);
+    color: var(--accent);
+  }
+  .status-pill.critical {
+    border-color: rgba(255, 176, 58, 0.45);
+    background: rgba(255, 176, 58, 0.14);
+    color: var(--amber);
+  }
+  .status-pill.extinct {
+    border-color: rgba(255, 90, 95, 0.5);
+    background: rgba(255, 90, 95, 0.16);
+    color: var(--red);
+  }
+  .metrics {
+    margin-top: 14px;
+    display: flex;
+    gap: 22px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .metric .mk {
+    font: 600 10px/1 var(--mono);
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .metric .mv {
+    margin-top: 4px;
+    font: 700 clamp(18px, 1.7vw, 25px)/1.05 var(--mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .greed-bar {
+    width: 112px;
+    height: 4px;
+    margin-top: 6px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #fff7d6 0%, #ffe08a 25%, #ffab40 50%, #f2542d 75%, #c8102e 100%);
+    position: relative;
+  }
+  .greed-bar .pin {
+    position: absolute;
+    top: -3px;
+    width: 3px;
+    height: 10px;
+    border-radius: 2px;
+    background: #fff;
+    box-shadow: 0 0 0 1.5px #080a0f;
+    transform: translateX(-50%);
+  }
+
+  /* ---------- Bottom-Left Live Sparkline ---------- */
+  #chartCard {
+    position: fixed;
+    left: 24px;
+    bottom: 20px;
+    z-index: 10;
+    width: 316px;
+    padding: 10px 12px 9px;
+    border-radius: 12px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+  }
+  .chart-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    font: 600 10px/1 var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .legend-pair {
+    display: flex;
+    gap: 10px;
+  }
+  .legend-pair span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .dot-pop { width: 7px; height: 7px; border-radius: 50%; background: var(--blue); }
+  .dot-greed { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); }
+  #historyCanvas {
+    display: block;
+    width: 100%;
+    height: 92px;
+  }
+
+  /* ---------- Patch Inspector Badge ---------- */
+  #patchInspector {
+    position: fixed;
+    left: 24px;
+    bottom: 162px;
+    z-index: 11;
+    display: none;
+    min-width: 210px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: rgba(12, 17, 26, 0.90);
+    border: 1px solid rgba(82, 209, 162, 0.4);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  }
+  .pi-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font: 700 11px/1 var(--mono);
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .pi-close {
+    background: none;
+    border: 0;
+    color: var(--muted);
+    cursor: pointer;
+    font: 600 13px/1 var(--mono);
+    padding: 0 2px;
+  }
+  .pi-close:hover { color: var(--ink); }
+  .pi-grid {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 3px 14px;
+    font: 500 11.5px/1.35 var(--mono);
+  }
+  .pi-grid .k { color: var(--muted); }
+  .pi-grid .v { color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* ---------- Bottom Hint ---------- */
+  #hintPill {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 9;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(11, 15, 23, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--muted);
+    font: 500 11px/1 var(--mono);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  /* ---------- Right Collapsible Control Drawer ---------- */
+  #drawerToggle {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 25;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 13px;
+    border-radius: 999px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(12px);
+    color: var(--ink);
+    font: 600 11.5px/1 var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+  #drawerToggle:hover {
+    border-color: rgba(91, 192, 255, 0.45);
+    color: var(--blue);
+  }
+
+  #drawer {
+    position: fixed;
+    top: 62px;
+    right: 20px;
+    bottom: 20px;
+    width: 324px;
+    max-height: calc(100vh - 82px);
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    border-radius: 14px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(16px);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    transition: transform 0.22s ease, opacity 0.22s ease;
+  }
+  #drawer.collapsed {
+    transform: translateX(360px);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .drawer-scroll {
+    padding: 14px 14px 12px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255,255,255,0.18) transparent;
+  }
+  .sec {
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .sec:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 2px; }
+  .sec-title {
+    font: 700 10px/1 var(--mono);
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .btn-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  button.ui-btn {
+    flex: 1 1 auto;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--ink);
+    font: 600 11.5px/1.1 var(--sans);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  button.ui-btn:hover {
+    background: rgba(255, 255, 255, 0.11);
+    border-color: rgba(255, 255, 255, 0.24);
+  }
+  button.ui-btn.primary {
+    background: rgba(82, 209, 162, 0.18);
+    border-color: rgba(82, 209, 162, 0.45);
+    color: var(--accent);
+  }
+  button.ui-btn.primary:hover {
+    background: rgba(82, 209, 162, 0.28);
+  }
+  .speed-row {
+    margin-top: 7px;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+  }
+  button.spd-btn {
+    padding: 5px 0;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--muted);
+    font: 600 10.5px/1 var(--mono);
+    cursor: pointer;
+  }
+  button.spd-btn.active {
+    background: rgba(91, 192, 255, 0.18);
+    border-color: rgba(91, 192, 255, 0.5);
+    color: var(--blue);
+  }
+
+  .preset-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5px;
+  }
+  button.preset-btn {
+    padding: 6px 8px;
+    border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--ink);
+    font: 600 11px/1.2 var(--sans);
+    text-align: left;
+    cursor: pointer;
+  }
+  button.preset-btn:hover { background: rgba(255, 255, 255, 0.10); }
+  button.preset-btn.active {
+    border-color: rgba(255, 176, 58, 0.55);
+    background: rgba(255, 176, 58, 0.15);
+    color: #ffe3b0;
+  }
+  #presetDesc {
+    margin-top: 6px;
+    font: 400 11px/1.35 var(--sans);
+    color: var(--muted);
+    min-height: 15px;
+  }
+
+  .ctrl {
+    margin-bottom: 9px;
+  }
+  .ctrl:last-child { margin-bottom: 0; }
+  .ctrl-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    margin-bottom: 3px;
+  }
+  .ctrl-head .lbl { color: #d5dce6; }
+  .ctrl-head .val {
+    font: 600 11.5px/1 var(--mono);
+    color: var(--blue);
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] {
+    width: 100%;
+    height: 4px;
+    margin: 4px 0;
+    accent-color: var(--blue);
+    cursor: pointer;
+  }
+
+  .seed-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-top: 4px;
+  }
+  input[type="number"] {
+    width: 90px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(0, 0, 0, 0.35);
+    color: var(--ink);
+    font: 600 12px/1 var(--mono);
+  }
+  .toggle-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 9px;
+  }
+  label.chk {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    color: #d5dce6;
+    cursor: pointer;
+  }
+  label.chk input { accent-color: var(--accent); cursor: pointer; }
+  .footer-note {
+    text-align: center;
+    font: 500 10.5px/1.3 var(--mono);
+    color: var(--dim);
+  }
+
+  /* ---------- Back Link & Start Overlay ---------- */
+  .back-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 10px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(11, 15, 23, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--muted);
+    font: 600 10.5px/1 var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-decoration: none;
+    pointer-events: auto;
+    backdrop-filter: blur(8px);
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .back-pill:hover {
+    color: var(--ink);
+    border-color: rgba(91, 192, 255, 0.5);
+  }
+
+  #startOverlay {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    width: min(500px, calc(100vw - 28px));
+    z-index: 30;
+    padding: 16px 18px;
+    border-radius: 16px;
+    background: rgba(10, 14, 22, 0.88);
+    border: 1px solid rgba(91, 192, 255, 0.28);
+    backdrop-filter: blur(18px);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.68);
+    transition: opacity 0.24s ease, transform 0.24s ease;
+  }
+  #startOverlay.hidden {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+    pointer-events: none;
+  }
+  .so-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .so-title {
+    font: 700 15px/1.2 var(--sans);
+    color: var(--ink);
+  }
+  .so-tag {
+    font: 600 10px/1 var(--mono);
+    letter-spacing: 0.09em;
+    color: var(--blue);
+    text-transform: uppercase;
+  }
+  .so-sub {
+    margin: 0 0 12px;
+    font: 400 12px/1.4 var(--sans);
+    color: var(--muted);
+  }
+  .world-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .world-opt {
+    text-align: left;
+    padding: 10px 10px 9px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--ink);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s, transform 0.1s;
+  }
+  .world-opt:hover {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.26);
+  }
+  .world-opt.active {
+    border-color: rgba(82, 209, 162, 0.72);
+    background: rgba(82, 209, 162, 0.14);
+    box-shadow: inset 0 0 0 1px rgba(82, 209, 162, 0.22);
+  }
+  .world-opt[data-preset="scattered"].active {
+    border-color: rgba(255, 176, 58, 0.72);
+    background: rgba(255, 176, 58, 0.14);
+    box-shadow: inset 0 0 0 1px rgba(255, 176, 58, 0.2);
+  }
+  .world-opt[data-preset="edge"].active {
+    border-color: rgba(255, 90, 95, 0.72);
+    background: rgba(255, 90, 95, 0.13);
+    box-shadow: inset 0 0 0 1px rgba(255, 90, 95, 0.2);
+  }
+  .wo-name {
+    font: 700 12px/1.2 var(--sans);
+    margin-bottom: 4px;
+  }
+  .wo-stat {
+    font: 600 10.5px/1.25 var(--mono);
+    color: var(--muted);
+  }
+  .world-opt[data-preset="local"] .wo-stat { color: #7ae2bc; }
+  .world-opt[data-preset="edge"] .wo-stat { color: #ff8e92; }
+  .world-opt[data-preset="scattered"] .wo-stat { color: #ffd085; }
+  #btnStartSim {
+    width: 100%;
+    padding: 11px 16px;
+    border: 0;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #32d59b, #23b5e8);
+    color: #051116;
+    font: 800 13px/1 var(--sans);
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(50, 213, 155, 0.28);
+    transition: transform 0.12s, filter 0.15s;
+  }
+  #btnStartSim:hover { filter: brightness(1.08); }
+  #btnStartSim:active { transform: scale(0.99); }
+
+  #errBox {
+    position: fixed;
+    inset: 0;
+    display: none;
+    place-items: center;
+    text-align: center;
+    padding: 24px;
+    background: #080a0f;
+    color: #ff7a7d;
+    font: 600 16px/1.5 var(--sans);
+    z-index: 60;
+  }
+
+  @media (max-width: 767px) {
+    #hudTopLeft { top: 14px; left: 14px; right: 110px; }
+    .metrics { gap: 14px; margin-top: 10px; }
+    .greed-bar { width: 84px; }
+    #chartCard { left: 14px; bottom: 14px; width: calc(100vw - 28px); max-width: 320px; }
+    #historyCanvas { height: 74px; }
+    #hintPill { display: none; }
+    #drawerToggle { top: 14px; right: 14px; }
+    #drawer { top: 54px; right: 14px; left: 14px; width: auto; max-height: calc(100vh - 68px); }
+    #drawer.collapsed { transform: translateY(-20px); }
+    #patchInspector { left: 14px; bottom: 146px; }
+    #startOverlay { bottom: 14px; padding: 14px; }
+    .world-cards { grid-template-columns: 1fr; gap: 6px; }
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="errBox">WebGL could not initialize in this browser. Please enable hardware acceleration or open on a WebGL-supported device.</div>
+<div id="stageWrap"></div>
+
+<div id="hudTopLeft">
+  <a class="back-pill" href="../">← Nullarium</a>
+  <div class="brand-row">
+    <img src="../logo.png" alt="Nullarium Logo">
+    <div>
+      <div class="brand-kicker">NULLARIUM <span id="statusBadge" class="status-pill">READY</span></div>
+      <div class="brand-sub">EP. 01 · TRAGEDY OF THE COMMONS</div>
+    </div>
+  </div>
+  <div class="metrics">
+    <div class="metric">
+      <div class="mk">Turn</div>
+      <div class="mv" id="mTurn">0</div>
+    </div>
+    <div class="metric">
+      <div class="mk">Population</div>
+      <div class="mv" id="mPop">1,000</div>
+    </div>
+    <div class="metric">
+      <div class="mk">Avg Greed</div>
+      <div class="mv" id="mGreed">5.0%</div>
+      <div class="greed-bar"><div class="pin" id="greedPin" style="left:16.7%"></div></div>
+    </div>
+    <div class="metric">
+      <div class="mk">Avg Grass</div>
+      <div class="mv" id="mGrass">100%</div>
+    </div>
+  </div>
+</div>
+
+<div id="patchInspector">
+  <div class="pi-top">
+    <span id="piTitle">PATCH H08</span>
+    <button class="pi-close" id="piClose" title="Close (Esc)">✕</button>
+  </div>
+  <div class="pi-grid">
+    <span class="k">Grass</span><span class="v" id="piGrass">50.0 / 50</span>
+    <span class="k">Lums here</span><span class="v" id="piCount">0</span>
+    <span class="k">Avg greed</span><span class="v" id="piGreed">—</span>
+  </div>
+</div>
+
+<div id="chartCard">
+  <div class="chart-head">
+    <span>Run Telemetry</span>
+    <div class="legend-pair">
+      <span><i class="dot-pop"></i>Pop</span>
+      <span><i class="dot-greed"></i>Greed</span>
+    </div>
+  </div>
+  <canvas id="historyCanvas"></canvas>
+</div>
+
+<div id="hintPill" style="display:none">Drag to orbit · Scroll to zoom · Click a tile to inspect · Space to pause</div>
+
+<div id="startOverlay">
+  <div class="so-head">
+    <span class="so-title">Choose a World to Simulate</span>
+    <span class="so-tag">Seed 2 · Turn 0</span>
+  </div>
+  <p class="so-sub">1,000 Lums on 256 grass patches. Orbit the 3D board freely, pick a rule below, then hit Start.</p>
+  <div class="world-cards" id="startWorldCards">
+    <button type="button" class="world-opt" data-preset="local">
+      <div class="wo-name">Local World (0%)</div>
+      <div class="wo-stat">50/50 survived · Stay near home</div>
+    </button>
+    <button type="button" class="world-opt" data-preset="edge">
+      <div class="wo-name">Collapse Edge (15%)</div>
+      <div class="wo-stat">0/50 survived · Tipping point</div>
+    </button>
+    <button type="button" class="world-opt active" data-preset="scattered">
+      <div class="wo-name">Scattered (100%)</div>
+      <div class="wo-stat">0/50 survived · Crashes T1,987</div>
+    </button>
+  </div>
+  <button type="button" id="btnStartSim">▶ Start Simulation</button>
+</div>
+
+<button id="drawerToggle" type="button">⚙ Controls</button>
+
+<aside id="drawer">
+  <div class="drawer-scroll">
+    <div class="sec">
+      <div class="sec-title"><span>Playback</span><span id="speedReadout">15 t/s</span></div>
+      <div class="btn-row">
+        <button class="ui-btn primary" id="btnPlay">Pause</button>
+        <button class="ui-btn" id="btnStep">Step +1</button>
+        <button class="ui-btn" id="btnReset">Reset</button>
+      </div>
+      <div class="speed-row" id="speedRow">
+        <button class="spd-btn" data-tps="1">1×</button>
+        <button class="spd-btn" data-tps="5">5×</button>
+        <button class="spd-btn active" data-tps="15">15×</button>
+        <button class="spd-btn" data-tps="40">40×</button>
+        <button class="spd-btn" data-tps="120">120×</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title">Episode 1 Presets</div>
+      <div class="preset-grid" id="presetGrid">
+        <button class="preset-btn" data-preset="local">Local (0%)</button>
+        <button class="preset-btn" data-preset="tipping">Tipping (10%)</button>
+        <button class="preset-btn" data-preset="edge">Edge (15%)</button>
+        <button class="preset-btn active" data-preset="scattered">Scattered (100%)</button>
+        <button class="preset-btn" data-preset="control">No Mutation</button>
+        <button class="preset-btn" data-preset="mobile">Mobile (10%)</button>
+      </div>
+      <div id="presetDesc">All births and adult moves scatter randomly across the board (Seed 2).</div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title">Live Rules (Applies Immediately)</div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="lbl">Random Destination (mixing)</span><span class="val" id="vMixing">100%</span></div>
+        <input id="sMixing" type="range" min="0" max="100" step="1" value="100">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="lbl">Mutation Rate</span><span class="val" id="vMutation">0.020</span></div>
+        <input id="sMutation" type="range" min="0" max="0.05" step="0.002" value="0.02">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="lbl">Adult Move Chance</span><span class="val" id="vMoveProb">1.0%</span></div>
+        <input id="sMoveProb" type="range" min="0" max="15" step="0.5" value="1">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="lbl">Grass Regrowth Rate</span><span class="val" id="vRegrowth">0.20</span></div>
+        <input id="sRegrowth" type="range" min="0.05" max="0.40" step="0.01" value="0.20">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="lbl">Metabolism Cost / Turn</span><span class="val" id="vMetabolism">0.20</span></div>
+        <input id="sMetabolism" type="range" min="0.05" max="0.50" step="0.01" value="0.20">
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title">World Setup (Resets Board)</div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="lbl">Initial Greed</span><span class="val" id="vInitGreed">5%</span></div>
+        <input id="sInitGreed" type="range" min="1" max="30" step="1" value="5">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="lbl">Initial Lums</span><span class="val" id="vInitCount">1,000</span></div>
+        <input id="sInitCount" type="range" min="100" max="2000" step="50" value="1000">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="lbl">Random Seed</span></div>
+        <div class="seed-row">
+          <input id="inSeed" type="number" min="1" max="999999" value="2">
+          <button class="ui-btn" id="btnRndSeed">Randomize</button>
+          <button class="ui-btn primary" id="btnApplyReset">Apply</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title">View & Share</div>
+      <div class="toggle-row">
+        <label class="chk"><input type="checkbox" id="chkArcs" checked> Birth Arcs</label>
+        <label class="chk"><input type="checkbox" id="chkOrbit"> Auto-Orbit</label>
+        <label class="chk"><input type="checkbox" id="chkBloom" checked> Bloom Glow</label>
+      </div>
+      <div class="btn-row">
+        <button class="ui-btn" id="btnResetCam">Reset Camera</button>
+        <button class="ui-btn" id="btnShare">Copy Share URL</button>
+      </div>
+    </div>
+
+    <div class="footer-note">nullarium.dev · Re-running reality in code</div>
+  </div>
+</aside>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { World, DEFAULTS } from '../commons-sim.js';
+import { heat } from '../lum-heat.js';
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const fmtInt = (n) => Math.round(n).toLocaleString('en-US');
+
+function hash01(n) {
+  n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);
+  n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+function heatThreeColor(g, target = new THREE.Color()) {
+  const c = heat(g);
+  return target.setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace);
+}
+
+// ---------- Presets & Query Params ----------
+const PRESETS = {
+  local: {
+    label: 'Local (0%)',
+    desc: 'Offspring stay near home; colonies bear the cost of overgrazing and endure.',
+    params: { mixing: 0, mutation: 0.02, moveProb: 0.01, regrowth: 0.2, metabolism: 0.2, initialGreed: 0.05, initialCount: 1000, seed: 2 },
+  },
+  tipping: {
+    label: 'Tipping (10%)',
+    desc: '10% random jumps: survival plunged from 50/50 down to 31/50 in Episode 1.',
+    params: { mixing: 0.10, mutation: 0.02, moveProb: 0.01, regrowth: 0.2, metabolism: 0.2, initialGreed: 0.05, initialCount: 1000, seed: 2 },
+  },
+  edge: {
+    label: 'Edge (15%)',
+    desc: '15% random jumps: crossed the collapse edge (0/50 runs survived 20,000 turns).',
+    params: { mixing: 0.15, mutation: 0.02, moveProb: 0.01, regrowth: 0.2, metabolism: 0.2, initialGreed: 0.05, initialCount: 1000, seed: 2 },
+  },
+  scattered: {
+    label: 'Scattered (100%)',
+    desc: 'All births and moves jump randomly across the board (Seed 2 crashes at turn 1,987).',
+    params: { mixing: 1.0, mutation: 0.02, moveProb: 0.01, regrowth: 0.2, metabolism: 0.2, initialGreed: 0.05, initialCount: 1000, seed: 2 },
+  },
+  control: {
+    label: 'No Mutation',
+    desc: 'Scattered World with greed locked at 5%: survives without evolution.',
+    params: { mixing: 1.0, mutation: 0, moveProb: 0.01, regrowth: 0.2, metabolism: 0.2, initialGreed: 0.05, initialCount: 1000, seed: 2 },
+  },
+  mobile: {
+    label: 'Mobile (10%)',
+    desc: 'Adult movement raised from 1% to 10%: even Local World collapses.',
+    params: { mixing: 0, mutation: 0.02, moveProb: 0.10, regrowth: 0.2, metabolism: 0.2, initialGreed: 0.05, initialCount: 1000, seed: 2 },
+  },
+};
+
+const qs = new URLSearchParams(location.search);
+const presetKey = qs.get('preset');
+const basePreset = (presetKey && PRESETS[presetKey]) ? PRESETS[presetKey].params : PRESETS.scattered.params;
+
+const cfg = {
+  ...DEFAULTS,
+  ...basePreset,
+  mixing: qs.has('mixing') ? clamp(Number(qs.get('mixing')), 0, 1) : basePreset.mixing,
+  mutation: qs.has('mutation') ? clamp(Number(qs.get('mutation')), 0, 0.05) : basePreset.mutation,
+  moveProb: qs.has('moveProb') ? clamp(Number(qs.get('moveProb')), 0, 0.15) : basePreset.moveProb,
+  regrowth: qs.has('regrowth') ? clamp(Number(qs.get('regrowth')), 0.05, 0.40) : basePreset.regrowth,
+  metabolism: qs.has('metabolism') ? clamp(Number(qs.get('metabolism')), 0.05, 0.50) : basePreset.metabolism,
+  initialGreed: qs.has('initialGreed') ? clamp(Number(qs.get('initialGreed')), 0.01, 0.30) : basePreset.initialGreed,
+  initialCount: qs.has('initialCount') ? clamp(Math.round(Number(qs.get('initialCount'))), 100, 2000) : basePreset.initialCount,
+  seed: qs.has('seed') ? Math.max(1, Math.round(Number(qs.get('seed')))) : basePreset.seed,
+};
+
+// ---------- Three.js Renderer, Scene & Camera ----------
+const wrap = document.getElementById('stageWrap');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+} catch {
+  document.getElementById('errBox').style.display = 'grid';
+  throw new Error('WebGL initialization failed');
+}
+renderer.domElement.className = 'webgl';
+wrap.appendChild(renderer.domElement);
+
+const getViewSize = () => ({
+  w: Math.max(1, window.innerWidth),
+  h: Math.max(1, window.innerHeight),
+  dpr: Math.min(2, window.devicePixelRatio || 1),
+});
+
+let view = getViewSize();
+renderer.setPixelRatio(view.dpr);
+renderer.setSize(view.w, view.h, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.06;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x080a0f);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.24;
+
+scene.add(new THREE.HemisphereLight(0x8fa8d4, 0x161922, 0.55));
+const keyLight = new THREE.DirectionalLight(0xfff5e4, 1.55);
+keyLight.position.set(10, 18, 12);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.camera.left = -12;
+keyLight.shadow.camera.right = 12;
+keyLight.shadow.camera.top = 12;
+keyLight.shadow.camera.bottom = -12;
+keyLight.shadow.camera.near = 2;
+keyLight.shadow.camera.far = 42;
+keyLight.shadow.bias = -0.0005;
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(0x63a4ff, 0.72);
+rimLight.position.set(-12, 9, -14);
+scene.add(rimLight);
+
+const camera = new THREE.PerspectiveCamera(36, view.w / view.h, 0.1, 160);
+const DEFAULT_CAM_POS = new THREE.Vector3(14, 15.5, 17.5);
+const DEFAULT_CAM_TGT = new THREE.Vector3(0, 0.4, 0);
+camera.position.copy(DEFAULT_CAM_POS);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.copy(DEFAULT_CAM_TGT);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 4;
+controls.maxDistance = 46;
+controls.maxPolarAngle = Math.PI * 0.485;
+controls.autoRotate = false;
+controls.autoRotateSpeed = 0.55;
+controls.update();
+
+const composer = new EffectComposer(renderer);
+composer.setPixelRatio(view.dpr);
+composer.setSize(view.w, view.h);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(view.w * view.dpr, view.h * view.dpr), 0.26, 0.4, 0.88);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+
+// ---------- Tabletop & 2048x128 Bezel Rulers ----------
+const tableMesh = new THREE.Mesh(
+  new THREE.CylinderGeometry(48, 48, 0.4, 64),
+  new THREE.MeshStandardMaterial({ color: 0x0b0e15, roughness: 0.92, metalness: 0.06 })
+);
+tableMesh.position.set(0, -0.34, 0);
+tableMesh.receiveShadow = true;
+scene.add(tableMesh);
+
+const gridHelper = new THREE.GridHelper(84, 84, 0x161b26, 0x11151f);
+gridHelper.position.set(0, -0.138, 0);
+scene.add(gridHelper);
+
+const trayBase = new THREE.Mesh(
+  new THREE.BoxGeometry(17.1, 0.22, 17.1),
+  new THREE.MeshStandardMaterial({ color: 0x121621, roughness: 0.65, metalness: 0.3 })
+);
+trayBase.position.y = -0.11;
+trayBase.receiveShadow = true;
+scene.add(trayBase);
+
+const trayWell = new THREE.Mesh(
+  new THREE.PlaneGeometry(16.08, 16.08),
+  new THREE.MeshStandardMaterial({ color: 0x080a0f, roughness: 0.95 })
+);
+trayWell.rotation.x = -Math.PI / 2;
+trayWell.position.y = 0.002;
+trayWell.receiveShadow = true;
+scene.add(trayWell);
+
+function makeRulerTexture(labels, horizontal) {
+  const c = document.createElement('canvas');
+  c.width = horizontal ? 2048 : 128;
+  c.height = horizontal ? 128 : 2048;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#151a26';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.strokeStyle = 'rgba(155, 170, 196, 0.28)';
+  ctx.lineWidth = 2;
+  ctx.fillStyle = '#9aa4b8';
+  ctx.font = '600 40px ui-monospace, Consolas, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i < 16; i++) {
+    const t = (i + 0.5) / 16;
+    if (horizontal) {
+      const x = t * c.width;
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 18); ctx.stroke();
+      ctx.fillText(labels[i], x, 70);
+    } else {
+      const y = t * c.height;
+      ctx.beginPath(); ctx.moveTo(c.width, y); ctx.lineTo(c.width - 18, y); ctx.stroke();
+      ctx.fillText(labels[i], 56, y);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 4);
+  return tex;
+}
+
+const COL_LABELS = Array.from({ length: 16 }, (_, i) => String.fromCharCode(65 + i));
+const ROW_LABELS = Array.from({ length: 16 }, (_, i) => String(i + 1).padStart(2, '0'));
+const patchName = (p) => `${COL_LABELS[p % 16]}${ROW_LABELS[Math.floor(p / 16)]}`;
+
+const frontRuler = new THREE.Mesh(
+  new THREE.PlaneGeometry(16.0, 0.52),
+  new THREE.MeshStandardMaterial({ map: makeRulerTexture(COL_LABELS, true), roughness: 0.65 })
+);
+frontRuler.rotation.x = -Math.PI / 2;
+frontRuler.position.set(0, 0.005, 8.3);
+scene.add(frontRuler);
+
+const leftRuler = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.52, 16.0),
+  new THREE.MeshStandardMaterial({ map: makeRulerTexture(ROW_LABELS, false), roughness: 0.65 })
+);
+leftRuler.rotation.x = -Math.PI / 2;
+leftRuler.position.set(-8.3, 0.005, 0);
+scene.add(leftRuler);
+
+// ---------- 256 Grass Piston Tiles & Selection Reticle ----------
+const PATCH_COUNT = 256;
+const patchX = (p) => (p % 16) - 7.5;
+const patchZ = (p) => Math.floor(p / 16) - 7.5;
+const resourceToHeight = (f) => 0.08 + 0.88 * Math.pow(clamp(f, 0, 1), 0.88);
+
+const tileGeo = new RoundedBoxGeometry(0.90, 1.0, 0.90, 3, 0.065);
+tileGeo.translate(0, 0.5, 0);
+const tileMesh = new THREE.InstancedMesh(tileGeo, new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.06 }), PATCH_COUNT);
+tileMesh.castShadow = true;
+tileMesh.receiveShadow = true;
+scene.add(tileMesh);
+
+const TILE_BARE = new THREE.Color().setRGB(0.18, 0.13, 0.12, THREE.SRGBColorSpace);
+const TILE_MID = new THREE.Color().setRGB(0.30, 0.43, 0.25, THREE.SRGBColorSpace);
+const TILE_FULL = new THREE.Color().setRGB(0.22, 0.61, 0.36, THREE.SRGBColorSpace);
+const tileHVis = new Float32Array(PATCH_COUNT).fill(0.96);
+const _tileMat4 = new THREE.Matrix4();
+const _tileCol = new THREE.Color();
+
+function updateTiles(R, dt, snapImmediate = false) {
+  const rate = snapImmediate ? 1 : 1 - Math.exp(-dt * 12);
+  for (let i = 0; i < PATCH_COUNT; i++) {
+    const f = clamp(R[i] / world.p.K, 0, 1);
+    tileHVis[i] += (resourceToHeight(f) - tileHVis[i]) * rate;
+    _tileMat4.makeScale(1, tileHVis[i], 1);
+    _tileMat4.setPosition(patchX(i), 0, patchZ(i));
+    tileMesh.setMatrixAt(i, _tileMat4);
+
+    if (f < 0.45) _tileCol.copy(TILE_BARE).lerp(TILE_MID, f / 0.45);
+    else _tileCol.copy(TILE_MID).lerp(TILE_FULL, (f - 0.45) / 0.55);
+    tileMesh.setColorAt(i, _tileCol);
+  }
+  tileMesh.instanceMatrix.needsUpdate = true;
+  if (tileMesh.instanceColor) tileMesh.instanceColor.needsUpdate = true;
+}
+
+const reticleMat = new THREE.ShaderMaterial({
+  uniforms: { uColor: { value: new THREE.Color(0x52d1a2) }, uOpacity: { value: 0 } },
+  vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform vec3 uColor; uniform float uOpacity; varying vec2 vUv;
+    float sdRoundBox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+    void main() {
+      vec2 p = vUv - 0.5; float d = sdRoundBox(p, vec2(0.455), 0.068); float ring = abs(d) - 0.015;
+      float fw = max(fwidth(ring), 0.002); float alpha = (1.0 - smoothstep(-fw, fw, ring)) * uOpacity;
+      if (alpha < 0.004) discard; gl_FragColor = vec4(uColor * 1.25, alpha);
+    }`,
+  transparent: true,
+  depthWrite: false,
+});
+const reticleMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.96), reticleMat);
+reticleMesh.rotation.x = -Math.PI / 2;
+reticleMesh.visible = false;
+scene.add(reticleMesh);
+
+// ---------- CrowdLums (5-layer InstancedMesh rig) ----------
+const MAX_CROWD = 3200;
+const LOW_SPHERE = new THREE.SphereGeometry(1, 18, 12);
+const crowdBodyGeo = new THREE.SphereGeometry(1, 16, 12);
+crowdBodyGeo.scale(1, 0.9, 1);
+
+const crowdBody = new THREE.InstancedMesh(crowdBodyGeo, new THREE.MeshStandardMaterial({ roughness: 0.25, metalness: 0.04, transparent: true, opacity: 0.92 }), MAX_CROWD);
+crowdBody.castShadow = true;
+const crowdCore = new THREE.InstancedMesh(LOW_SPHERE, new THREE.MeshBasicMaterial({ toneMapped: false }), MAX_CROWD);
+const crowdLure = new THREE.InstancedMesh(LOW_SPHERE, new THREE.MeshBasicMaterial({ toneMapped: false }), MAX_CROWD);
+const crowdSclera = new THREE.InstancedMesh(LOW_SPHERE, new THREE.MeshBasicMaterial({ color: 0xf7f5ef }), MAX_CROWD);
+const crowdPupil = new THREE.InstancedMesh(LOW_SPHERE, new THREE.MeshBasicMaterial({ color: 0x090a10 }), MAX_CROWD);
+for (const m of [crowdBody, crowdCore, crowdLure, crowdSclera, crowdPupil]) {
+  m.count = 0;
+  m.frustumCulled = false;
+  scene.add(m);
+}
+
+const crowdVis = new Map();
+const _m4 = new THREE.Matrix4();
+const _qY = new THREE.Quaternion();
+const _vPos = new THREE.Vector3();
+const _vScl = new THREE.Vector3();
+const _cTmp = new THREE.Color();
+const _cWhite = new THREE.Color(1, 1, 1);
+const _up = new THREE.Vector3(0, 1, 0);
+
+function updateCrowd(creatures, t, dt, snapImmediate = false) {
+  const yaw = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+  _qY.setFromAxisAngle(_up, yaw);
+  const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+  const liveIds = new Set();
+  const damp = snapImmediate ? 1 : 1 - Math.exp(-dt * 16);
+  let count = 0;
+
+  for (const c of creatures) {
+    if (count >= MAX_CROWD) break;
+    liveIds.add(c.id);
+    const ox = (hash01(c.id * 2 + 1) - 0.5) * 0.54;
+    const oz = (hash01(c.id * 2 + 2) - 0.5) * 0.54;
+    const tx = patchX(c.patch) + ox;
+    const tz = patchZ(c.patch) + oz;
+    const ty = tileHVis[c.patch] + 0.14;
+
+    let v = crowdVis.get(c.id);
+    if (!v || snapImmediate) {
+      v = (c.from !== undefined && c.from !== c.patch && !snapImmediate)
+        ? { x: patchX(c.from) + ox * 0.3, y: tileHVis[c.from] + 0.18, z: patchZ(c.from) + oz * 0.3, bornAt: t }
+        : { x: tx, y: ty, z: tz, bornAt: t - 1 };
+      crowdVis.set(c.id, v);
+    }
+    v.x += (tx - v.x) * damp;
+    v.z += (tz - v.z) * damp;
+    v.y += (ty - v.y) * damp;
+
+    const bob = Math.sin(t * 4.5 + c.id * 1.3) * 0.014;
+    const age = t - v.bornAt;
+    const popIn = age < 0.22 ? 0.25 + 0.75 * Math.max(0, age / 0.22) : 1.0;
+    const r = 0.125 * popIn;
+    const px = v.x, py = v.y + bob, pz = v.z;
+
+    heatThreeColor(c.greed, _cTmp);
+    const eNorm = clamp(c.energy / world.p.birthEnergy, 0.15, 1.0);
+
+    _vPos.set(px, py, pz); _vScl.set(r, r, r); _m4.compose(_vPos, _qY, _vScl);
+    crowdBody.setMatrixAt(count, _m4);
+    crowdBody.setColorAt(count, _cTmp.clone().multiplyScalar(0.86));
+
+    _vPos.set(px, py - r * 0.24, pz); _vScl.setScalar(r * (0.38 + 0.16 * eNorm)); _m4.compose(_vPos, _qY, _vScl);
+    crowdCore.setMatrixAt(count, _m4);
+    crowdCore.setColorAt(count, _cTmp.clone().lerp(_cWhite, 0.55).multiplyScalar(0.7 + 1.1 * eNorm));
+
+    _vPos.set(px + sinY * r * 0.28, py + r * 1.18, pz + cosY * r * 0.28); _vScl.setScalar(r * 0.16); _m4.compose(_vPos, _qY, _vScl);
+    crowdLure.setMatrixAt(count, _m4);
+    crowdLure.setColorAt(count, _cTmp.clone().lerp(_cWhite, 0.7).multiplyScalar(1.3));
+
+    _vPos.set(px + sinY * r * 0.79, py + r * 0.33, pz + cosY * r * 0.79); _vScl.set(r * 0.36, r * 0.36, r * 0.18); _m4.compose(_vPos, _qY, _vScl);
+    crowdSclera.setMatrixAt(count, _m4);
+
+    _vPos.set(px + sinY * r * 0.93, py + r * 0.33, pz + cosY * r * 0.93); _vScl.set(r * 0.18, r * 0.18, r * 0.1); _m4.compose(_vPos, _qY, _vScl);
+    crowdPupil.setMatrixAt(count, _m4);
+    count++;
+  }
+  for (const id of crowdVis.keys()) {
+    if (!liveIds.has(id)) crowdVis.delete(id);
+  }
+  for (const m of [crowdBody, crowdCore, crowdLure, crowdSclera, crowdPupil]) {
+    m.count = count;
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  }
+}
+
+// ---------- Birth & Dispersal Arcs (torus wrap-safe) ----------
+const MAX_ARCS = 60, ARC_PTS = 40;
+const arcPool = [];
+for (let i = 0; i < MAX_ARCS; i++) {
+  const geo = new LineGeometry();
+  geo.setPositions(new Float32Array(ARC_PTS * 3));
+  const mat = new LineMaterial({
+    color: 0xffab40,
+    linewidth: 2.2,
+    transparent: true,
+    opacity: 0,
+    worldUnits: false,
+    resolution: new THREE.Vector2(view.w, view.h),
+  });
+  const line = new Line2(geo, mat);
+  line.visible = false;
+  line.frustumCulled = false;
+  scene.add(line);
+  arcPool.push({ line, mat, geo, pts: new Float32Array(ARC_PTS * 3), active: false, t0: 0, p0: new THREE.Vector3(), p1: new THREE.Vector3(), h: 1 });
+}
+
+function classifyHop(fromPatch, toPatch) {
+  if (fromPatch === toPatch) return 'none';
+  const fx = fromPatch % 16, fy = Math.floor(fromPatch / 16);
+  const tx = toPatch % 16, ty = Math.floor(toPatch / 16);
+  const rawDx = Math.abs(fx - tx), rawDy = Math.abs(fy - ty);
+  if (rawDx <= 1 && rawDy <= 1) return 'local';
+  const torDx = Math.min(rawDx, 16 - rawDx);
+  const torDy = Math.min(rawDy, 16 - rawDy);
+  if (torDx <= 1 && torDy <= 1) return 'wrap'; // skip torus border wrap lines
+  return 'scatter';
+}
+
+function spawnArc(fromPatch, toPatch, t, isScatter) {
+  const slot = arcPool.find((a) => !a.active) ?? arcPool[0];
+  slot.active = true;
+  slot.t0 = t;
+  slot.mat.color.setHex(isScatter ? 0xffab40 : 0x66d9ff);
+  slot.mat.linewidth = isScatter ? 2.2 : 1.8;
+  slot.p0.set(patchX(fromPatch), tileHVis[fromPatch] + 0.16, patchZ(fromPatch));
+  slot.p1.set(patchX(toPatch), tileHVis[toPatch] + 0.16, patchZ(toPatch));
+  slot.h = Math.min(4.2, 0.35 + slot.p0.distanceTo(slot.p1) * 0.25);
+  slot.line.visible = true;
+}
+
+function updateArcs(t, enabled) {
+  const DUR = 0.55;
+  for (const a of arcPool) {
+    if (!a.active) continue;
+    const k = (t - a.t0) / DUR;
+    if (!enabled || k >= 1 || k < 0) {
+      a.active = false;
+      a.line.visible = false;
+      continue;
+    }
+    const pos = a.pts;
+    for (let i = 0; i < ARC_PTS; i++) {
+      const s = i / (ARC_PTS - 1);
+      pos[i * 3] = lerp(a.p0.x, a.p1.x, s);
+      pos[i * 3 + 1] = lerp(a.p0.y, a.p1.y, s) + Math.sin(s * Math.PI) * a.h;
+      pos[i * 3 + 2] = lerp(a.p0.z, a.p1.z, s);
+    }
+    a.geo.setPositions(pos);
+    a.mat.opacity = 0.78 * (1 - k);
+  }
+}
+
+// ---------- Simulation State & History ----------
+let world;
+let history = [];
+let running = false;
+let tps = 15;
+let showArcs = true;
+let selectedPatch = null;
+let simTime = 0;
+let tickAccum = 0;
+
+const elTurn = document.getElementById('mTurn');
+const elPop = document.getElementById('mPop');
+const elGreed = document.getElementById('mGreed');
+const elGreedPin = document.getElementById('greedPin');
+const elGrass = document.getElementById('mGrass');
+const elBadge = document.getElementById('statusBadge');
+
+function recordHistory() {
+  const st = world.stats();
+  history.push({
+    tick: st.tick,
+    pop: st.population,
+    greed: st.meanGreed ?? 0,
+  });
+}
+
+function initWorld() {
+  world = new World({ ...cfg });
+  history = [];
+  crowdVis.clear();
+  for (const a of arcPool) { a.active = false; a.line.visible = false; }
+  tickAccum = 0;
+  recordHistory();
+  updateTiles(world.R, 1, true);
+  updateCrowd(world.creatures, simTime, 1, true);
+  updateHudAndChart();
+}
+
+function stepWorldOnce() {
+  if (!world || world.creatures.length === 0) return;
+  const prevPatches = new Map();
+  for (const c of world.creatures) prevPatches.set(c.id, c.patch);
+
+  world.step();
+  recordHistory();
+
+  if (showArcs) {
+    let spawned = 0;
+    const scatters = [];
+    const locals = [];
+    for (const c of world.creatures) {
+      if (c.from !== undefined && c.from !== c.patch) {
+        const kind = classifyHop(c.from, c.patch);
+        if (kind === 'scatter') scatters.push([c.from, c.patch, true]);
+        else if (kind === 'local') locals.push([c.from, c.patch, false]);
+      } else {
+        const prev = prevPatches.get(c.id);
+        if (prev !== undefined && prev !== c.patch) {
+          const kind = classifyHop(prev, c.patch);
+          if (kind === 'scatter') scatters.push([prev, c.patch, true]);
+          else if (kind === 'local') locals.push([prev, c.patch, false]);
+        }
+      }
+    }
+    for (const [f, t, sc] of scatters) {
+      if (spawned >= 10) break;
+      spawnArc(f, t, simTime, sc);
+      spawned++;
+    }
+    for (const [f, t, sc] of locals) {
+      if (spawned >= 10) break;
+      spawnArc(f, t, simTime, sc);
+      spawned++;
+    }
+  }
+}
+
+// ---------- Telemetry Sparkline Canvas ----------
+const histCanvas = document.getElementById('historyCanvas');
+const histCtx = histCanvas.getContext('2d');
+
+function drawChart() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const cw = histCanvas.clientWidth || 292;
+  const ch = histCanvas.clientHeight || 92;
+  if (histCanvas.width !== Math.round(cw * dpr) || histCanvas.height !== Math.round(ch * dpr)) {
+    histCanvas.width = Math.round(cw * dpr);
+    histCanvas.height = Math.round(ch * dpr);
+  }
+  const ctx = histCtx;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cw, ch);
+
+  const padL = 6, padR = 6, padT = 8, padB = 14;
+  const pw = cw - padL - padR, ph = ch - padT - padB;
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 2; i++) {
+    const y = padT + (ph * i) / 2;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(cw - padR, y); ctx.stroke();
+  }
+
+  if (history.length < 2) {
+    ctx.fillStyle = '#667085';
+    ctx.font = '500 10px ui-monospace, Consolas, monospace';
+    ctx.fillText('Waiting for turns...', padL, padT + ph * 0.5);
+    return;
+  }
+
+  let maxPop = 1200;
+  for (const pt of history) if (pt.pop > maxPop) maxPop = pt.pop;
+  const maxGreed = 0.35;
+  const step = Math.max(1, Math.floor(history.length / 360));
+  const denom = Math.max(1, history.length - 1);
+
+  // Population line
+  ctx.strokeStyle = '#5bc0ff';
+  ctx.lineWidth = 1.75;
+  ctx.beginPath();
+  for (let i = 0; i < history.length; i += step) {
+    const x = padL + (i / denom) * pw;
+    const y = padT + ph * (1 - clamp(history[i].pop / maxPop, 0, 1));
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  const last = history[history.length - 1];
+  ctx.lineTo(padL + pw, padT + ph * (1 - clamp(last.pop / maxPop, 0, 1)));
+  ctx.stroke();
+
+  // Greed line
+  ctx.strokeStyle = '#ffb03a';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  for (let i = 0; i < history.length; i += step) {
+    const x = padL + (i / denom) * pw;
+    const y = padT + ph * (1 - clamp(history[i].greed / maxGreed, 0, 1));
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.lineTo(padL + pw, padT + ph * (1 - clamp(last.greed / maxGreed, 0, 1)));
+  ctx.stroke();
+
+  ctx.fillStyle = '#98a2b3';
+  ctx.font = '500 9.5px ui-monospace, Consolas, monospace';
+  ctx.fillText(`0`, padL, ch - 2);
+  const rightLbl = `t=${fmtInt(last.tick)}`;
+  ctx.fillText(rightLbl, cw - padR - ctx.measureText(rightLbl).width, ch - 2);
+}
+
+// ---------- HUD & Patch Inspector ----------
+const piBox = document.getElementById('patchInspector');
+const piTitle = document.getElementById('piTitle');
+const piGrass = document.getElementById('piGrass');
+const piCount = document.getElementById('piCount');
+const piGreed = document.getElementById('piGreed');
+
+function updateInspector() {
+  if (selectedPatch === null) {
+    piBox.style.display = 'none';
+    reticleMesh.visible = false;
+    return;
+  }
+  piBox.style.display = 'block';
+  reticleMesh.visible = true;
+  reticleMat.uniforms.uOpacity.value = 0.95;
+  reticleMesh.position.set(patchX(selectedPatch), tileHVis[selectedPatch] + 0.015, patchZ(selectedPatch));
+
+  piTitle.textContent = `PATCH ${patchName(selectedPatch)}`;
+  piGrass.textContent = `${world.R[selectedPatch].toFixed(1)} / ${world.p.K}`;
+
+  let n = 0, gSum = 0;
+  for (const c of world.creatures) {
+    if (c.patch === selectedPatch) { n++; gSum += c.greed; }
+  }
+  piCount.textContent = String(n);
+  piGreed.textContent = n > 0 ? `${((gSum / n) * 100).toFixed(1)}%` : '—';
+}
+
+function updateHudAndChart() {
+  const st = world.stats();
+  elTurn.textContent = fmtInt(st.tick);
+  elPop.textContent = fmtInt(st.population);
+
+  if (st.population === 0) {
+    elGreed.textContent = '—';
+    elGreedPin.style.left = '0%';
+    elBadge.textContent = 'EXTINCT';
+    elBadge.className = 'status-pill extinct';
+  } else {
+    const pct = st.meanGreed * 100;
+    elGreed.textContent = `${pct.toFixed(1)}%`;
+    elGreedPin.style.left = `${clamp((st.meanGreed / 0.30) * 100, 0, 100)}%`;
+    if (st.population < 80 || pct > 18) {
+      elBadge.textContent = 'CRITICAL';
+      elBadge.className = 'status-pill critical';
+    } else {
+      elBadge.textContent = 'THRIVING';
+      elBadge.className = 'status-pill';
+    }
+  }
+  elGrass.textContent = `${Math.round((st.meanResource / world.p.K) * 100)}%`;
+  drawChart();
+  updateInspector();
+}
+
+// ---------- Tile Clicking (Raycaster) ----------
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let downX = 0, downY = 0;
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  downX = e.clientX;
+  downY = e.clientY;
+});
+
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (Math.hypot(e.clientX - downX, e.clientY - downY) >= 6) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObject(tileMesh, false);
+  if (hits.length > 0 && hits[0].instanceId !== undefined) {
+    selectedPatch = hits[0].instanceId;
+  } else {
+    selectedPatch = null;
+  }
+  updateInspector();
+});
+
+document.getElementById('piClose').addEventListener('click', () => {
+  selectedPatch = null;
+  updateInspector();
+});
+
+// ---------- UI Wiring ----------
+const drawer = document.getElementById('drawer');
+const drawerToggle = document.getElementById('drawerToggle');
+if (window.innerWidth < 768) drawer.classList.add('collapsed');
+drawerToggle.addEventListener('click', () => drawer.classList.toggle('collapsed'));
+
+const startOverlay = document.getElementById('startOverlay');
+const hintPill = document.getElementById('hintPill');
+const dismissStartOverlay = () => {
+  startOverlay.classList.add('hidden');
+  hintPill.style.display = '';
+};
+
+const btnPlay = document.getElementById('btnPlay');
+const syncPlayBtn = () => {
+  btnPlay.textContent = running ? 'Pause' : 'Play';
+  btnPlay.classList.toggle('primary', running);
+};
+
+function applyPresetKey(key, shouldRun) {
+  const p = PRESETS[key];
+  if (!p) return;
+  Object.assign(cfg, DEFAULTS, p.params);
+  syncControlsFromCfg();
+  document.querySelectorAll('.preset-btn').forEach((b) => b.classList.toggle('active', b.dataset.preset === key));
+  document.querySelectorAll('.world-opt').forEach((b) => b.classList.toggle('active', b.dataset.preset === key));
+  presetDesc.textContent = p.desc;
+  initWorld();
+  running = shouldRun;
+  syncPlayBtn();
+}
+
+document.getElementById('startWorldCards').addEventListener('click', (e) => {
+  const card = e.target.closest('.world-opt');
+  if (!card) return;
+  applyPresetKey(card.dataset.preset, false);
+});
+
+document.getElementById('btnStartSim').addEventListener('click', () => {
+  dismissStartOverlay();
+  running = true;
+  syncPlayBtn();
+});
+
+btnPlay.addEventListener('click', () => {
+  dismissStartOverlay();
+  if (!running && world.creatures.length === 0) initWorld();
+  running = !running;
+  syncPlayBtn();
+});
+document.getElementById('btnStep').addEventListener('click', () => {
+  dismissStartOverlay();
+  running = false;
+  syncPlayBtn();
+  stepWorldOnce();
+  updateHudAndChart();
+});
+document.getElementById('btnReset').addEventListener('click', () => {
+  initWorld();
+  running = true;
+  syncPlayBtn();
+  dismissStartOverlay();
+});
+
+document.getElementById('speedRow').addEventListener('click', (e) => {
+  const btn = e.target.closest('.spd-btn');
+  if (!btn) return;
+  tps = Number(btn.dataset.tps);
+  document.getElementById('speedReadout').textContent = `${tps} t/s`;
+  document.querySelectorAll('.spd-btn').forEach((b) => b.classList.toggle('active', b === btn));
+});
+
+const sMixing = document.getElementById('sMixing');
+const sMutation = document.getElementById('sMutation');
+const sMoveProb = document.getElementById('sMoveProb');
+const sRegrowth = document.getElementById('sRegrowth');
+const sMetabolism = document.getElementById('sMetabolism');
+const sInitGreed = document.getElementById('sInitGreed');
+const sInitCount = document.getElementById('sInitCount');
+const inSeed = document.getElementById('inSeed');
+const presetDesc = document.getElementById('presetDesc');
+
+function syncControlsFromCfg() {
+  sMixing.value = String(Math.round(cfg.mixing * 100));
+  document.getElementById('vMixing').textContent = `${Math.round(cfg.mixing * 100)}%`;
+
+  sMutation.value = String(cfg.mutation);
+  document.getElementById('vMutation').textContent = cfg.mutation.toFixed(3);
+
+  sMoveProb.value = String((cfg.moveProb * 100).toFixed(1));
+  document.getElementById('vMoveProb').textContent = `${(cfg.moveProb * 100).toFixed(1)}%`;
+
+  sRegrowth.value = String(cfg.regrowth.toFixed(2));
+  document.getElementById('vRegrowth').textContent = cfg.regrowth.toFixed(2);
+
+  sMetabolism.value = String(cfg.metabolism.toFixed(2));
+  document.getElementById('vMetabolism').textContent = cfg.metabolism.toFixed(2);
+
+  sInitGreed.value = String(Math.round(cfg.initialGreed * 100));
+  document.getElementById('vInitGreed').textContent = `${Math.round(cfg.initialGreed * 100)}%`;
+
+  sInitCount.value = String(cfg.initialCount);
+  document.getElementById('vInitCount').textContent = fmtInt(cfg.initialCount);
+
+  inSeed.value = String(cfg.seed);
+}
+
+function clearPresetHighlight() {
+  document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('active'));
+  presetDesc.textContent = 'Custom parameters active.';
+}
+
+sMixing.addEventListener('input', () => {
+  cfg.mixing = Number(sMixing.value) / 100;
+  world.p.mixing = cfg.mixing;
+  document.getElementById('vMixing').textContent = `${sMixing.value}%`;
+  clearPresetHighlight();
+});
+sMutation.addEventListener('input', () => {
+  cfg.mutation = Number(sMutation.value);
+  world.p.mutation = cfg.mutation;
+  document.getElementById('vMutation').textContent = cfg.mutation.toFixed(3);
+  clearPresetHighlight();
+});
+sMoveProb.addEventListener('input', () => {
+  cfg.moveProb = Number(sMoveProb.value) / 100;
+  world.p.moveProb = cfg.moveProb;
+  document.getElementById('vMoveProb').textContent = `${Number(sMoveProb.value).toFixed(1)}%`;
+  clearPresetHighlight();
+});
+sRegrowth.addEventListener('input', () => {
+  cfg.regrowth = Number(sRegrowth.value);
+  world.p.regrowth = cfg.regrowth;
+  document.getElementById('vRegrowth').textContent = cfg.regrowth.toFixed(2);
+  clearPresetHighlight();
+});
+sMetabolism.addEventListener('input', () => {
+  cfg.metabolism = Number(sMetabolism.value);
+  world.p.metabolism = cfg.metabolism;
+  document.getElementById('vMetabolism').textContent = cfg.metabolism.toFixed(2);
+  clearPresetHighlight();
+});
+sInitGreed.addEventListener('input', () => {
+  cfg.initialGreed = Number(sInitGreed.value) / 100;
+  document.getElementById('vInitGreed').textContent = `${sInitGreed.value}%`;
+  clearPresetHighlight();
+});
+sInitCount.addEventListener('input', () => {
+  cfg.initialCount = Number(sInitCount.value);
+  document.getElementById('vInitCount').textContent = fmtInt(cfg.initialCount);
+  clearPresetHighlight();
+});
+inSeed.addEventListener('change', () => {
+  cfg.seed = Math.max(1, Math.round(Number(inSeed.value) || 1));
+  inSeed.value = String(cfg.seed);
+  clearPresetHighlight();
+});
+
+document.getElementById('btnRndSeed').addEventListener('click', () => {
+  cfg.seed = Math.floor(Math.random() * 9999) + 1;
+  inSeed.value = String(cfg.seed);
+  initWorld();
+  running = true;
+  syncPlayBtn();
+  dismissStartOverlay();
+});
+document.getElementById('btnApplyReset').addEventListener('click', () => {
+  cfg.seed = Math.max(1, Math.round(Number(inSeed.value) || 1));
+  initWorld();
+  running = true;
+  syncPlayBtn();
+  dismissStartOverlay();
+});
+
+document.getElementById('presetGrid').addEventListener('click', (e) => {
+  const btn = e.target.closest('.preset-btn');
+  if (!btn) return;
+  dismissStartOverlay();
+  applyPresetKey(btn.dataset.preset, true);
+});
+
+document.getElementById('chkArcs').addEventListener('change', (e) => { showArcs = e.target.checked; });
+document.getElementById('chkOrbit').addEventListener('change', (e) => { controls.autoRotate = e.target.checked; });
+document.getElementById('chkBloom').addEventListener('change', (e) => { bloomPass.enabled = e.target.checked; });
+
+document.getElementById('btnResetCam').addEventListener('click', () => {
+  camera.position.copy(DEFAULT_CAM_POS);
+  controls.target.copy(DEFAULT_CAM_TGT);
+  controls.update();
+});
+
+const btnShare = document.getElementById('btnShare');
+btnShare.addEventListener('click', async () => {
+  const u = new URL(location.href);
+  u.search = '';
+  u.searchParams.set('mixing', cfg.mixing.toFixed(2));
+  u.searchParams.set('mutation', cfg.mutation.toFixed(3));
+  u.searchParams.set('moveProb', cfg.moveProb.toFixed(3));
+  u.searchParams.set('regrowth', cfg.regrowth.toFixed(2));
+  u.searchParams.set('metabolism', cfg.metabolism.toFixed(2));
+  u.searchParams.set('initialGreed', cfg.initialGreed.toFixed(2));
+  u.searchParams.set('initialCount', String(cfg.initialCount));
+  u.searchParams.set('seed', String(cfg.seed));
+  history.replaceState?.(null, '', u.toString());
+  try {
+    await navigator.clipboard.writeText(u.toString());
+    btnShare.textContent = 'Copied!';
+  } catch {
+    btnShare.textContent = 'URL Updated';
+  }
+  setTimeout(() => { btnShare.textContent = 'Copy Share URL'; }, 1600);
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    btnPlay.click();
+  } else if (e.key === 'r' || e.key === 'R') {
+    document.getElementById('btnReset').click();
+  } else if (e.key === 'Escape' && selectedPatch !== null) {
+    selectedPatch = null;
+    updateInspector();
+  }
+});
+
+window.addEventListener('resize', () => {
+  view = getViewSize();
+  camera.aspect = view.w / view.h;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(view.dpr);
+  renderer.setSize(view.w, view.h, false);
+  composer.setPixelRatio(view.dpr);
+  composer.setSize(view.w, view.h);
+  bloomPass.resolution.set(view.w * view.dpr, view.h * view.dpr);
+  for (const a of arcPool) a.mat.resolution.set(view.w, view.h);
+  drawChart();
+});
+
+// Highlight preset if URL specified it
+if (presetKey && PRESETS[presetKey]) {
+  document.querySelectorAll('.preset-btn').forEach((b) => b.classList.toggle('active', b.dataset.preset === presetKey));
+  document.querySelectorAll('.world-opt').forEach((b) => b.classList.toggle('active', b.dataset.preset === presetKey));
+  presetDesc.textContent = PRESETS[presetKey].desc;
+} else if (qs.toString().length > 0) {
+  clearPresetHighlight();
+}
+
+// ---------- Boot & Main Loop ----------
+syncControlsFromCfg();
+syncPlayBtn();
+initWorld();
+
+let lastNow = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+  lastNow = now;
+  simTime += dt;
+
+  if (running) {
+    if (world.creatures.length === 0) {
+      running = false;
+      syncPlayBtn();
+    } else {
+      tickAccum += dt * tps;
+      let stepsThisFrame = 0;
+      while (tickAccum >= 1 && stepsThisFrame < 8 && world.creatures.length > 0) {
+        stepWorldOnce();
+        tickAccum -= 1;
+        stepsThisFrame++;
+      }
+      if (stepsThisFrame > 0) updateHudAndChart();
+    }
+  }
+
+  updateTiles(world.R, dt, false);
+  updateCrowd(world.creatures, simTime, dt, false);
+  updateArcs(simTime, showArcs);
+  if (selectedPatch !== null) {
+    reticleMesh.position.y = tileHVis[selectedPatch] + 0.015;
+  }
+  controls.update();
+  composer.render();
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

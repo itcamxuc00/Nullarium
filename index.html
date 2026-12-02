@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nullarium · Interactive 3D Science Simulations</title>
+<meta name="description" content="Re-running reality in code. Interactive 3D simulations behind every Nullarium episode — tweak the rules, break the equilibrium, and watch what emerges.">
+<link rel="canonical" href="https://nullarium.dev/">
+
+<!-- Open Graph / Facebook / Discord / Reddit link previews -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nullarium">
+<meta property="og:url" content="https://nullarium.dev/">
+<meta property="og:title" content="Nullarium · Re-running reality in code">
+<meta property="og:description" content="Interactive 3D evolution and game-theory simulations. Tweak dispersal, greed and mutation live in your browser.">
+<meta property="og:image" content="https://nullarium.dev/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A lone red creature on the last patch of grass in a dying simulated world.">
+<meta property="og:locale" content="en_US">
+
+<!-- Twitter / X -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Nullarium · Re-running reality in code">
+<meta name="twitter:description" content="Interactive 3D evolution and game-theory simulations. Tweak the rules and watch what emerges.">
+<meta name="twitter:image" content="https://nullarium.dev/og-cover.png">
+
+<meta name="theme-color" content="#060a13">
+<link rel="icon" type="image/png" sizes="48x48" href="./favicon-48.png">
+<link rel="icon" type="image/png" sizes="180x180" href="./favicon-180.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./favicon-180.png">
+
+<style>
+  :root {
+    --bg: #060a13;
+    --surface: rgba(12, 18, 30, 0.78);
+    --surface-hover: rgba(17, 25, 41, 0.92);
+    --border: rgba(255, 255, 255, 0.10);
+    --ink: #f3f7ff;
+    --muted: #98a6bc;
+    --dim: #64738b;
+    --cyan: #3ee4ff;
+    --emerald: #44dfa3;
+    --amber: #ffb03a;
+    --red: #ff5263;
+    --mono: ui-monospace, "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(circle at 50% 0%, #0d192b 0%, #060a13 55%, #04060c 100%);
+    color: var(--ink);
+    font: 15px/1.55 var(--sans);
+    -webkit-font-smoothing: antialiased;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* Subtle polar coordinate rings echoing the channel banner */
+  .bg-rings {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+  .bg-rings svg {
+    width: 100%;
+    height: 100%;
+    opacity: 0.42;
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  /* ---------- Top Navigation ---------- */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 22px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .brand img {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    box-shadow: 0 0 16px rgba(62, 228, 255, 0.25);
+  }
+  .brand span {
+    font: 800 15px/1 var(--sans);
+    letter-spacing: 0.14em;
+  }
+  nav {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+  }
+  nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font: 600 12px/1 var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    transition: color 0.15s;
+  }
+  nav a:hover { color: var(--cyan); }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    padding: 64px 0 46px;
+    text-align: center;
+  }
+  .kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(62, 228, 255, 0.08);
+    border: 1px solid rgba(62, 228, 255, 0.24);
+    color: var(--cyan);
+    font: 700 11px/1 var(--mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .kicker .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--cyan);
+    box-shadow: 0 0 8px var(--cyan);
+  }
+  h1 {
+    margin: 20px auto 14px;
+    max-width: 720px;
+    font: 800 clamp(34px, 5vw, 54px)/1.08 var(--sans);
+    letter-spacing: -0.025em;
+    background: linear-gradient(180deg, #ffffff 10%, #bfd4f2 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .hero p {
+    margin: 0 auto 28px;
+    max-width: 580px;
+    color: var(--muted);
+    font-size: 16px;
+    line-height: 1.6;
+  }
+  .hero-actions {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 13px 22px;
+    border-radius: 10px;
+    text-decoration: none;
+    font: 700 14px/1 var(--sans);
+    transition: transform 0.12s, filter 0.15s, border-color 0.15s, background 0.15s;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary {
+    background: linear-gradient(135deg, #3ee4ff, #32d59b);
+    color: #051117;
+    box-shadow: 0 10px 28px rgba(62, 228, 255, 0.22);
+  }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-ghost {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: var(--ink);
+  }
+  .btn-ghost:hover {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.28);
+  }
+
+  /* ---------- Experiments Grid ---------- */
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .section-head h2 {
+    margin: 0;
+    font: 700 12px/1 var(--mono);
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .section-head span {
+    font: 500 11.5px/1 var(--mono);
+    color: var(--dim);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 22px;
+    padding-bottom: 64px;
+  }
+  .card {
+    display: flex;
+    flex-direction: column;
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.42);
+    transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+  }
+  .card.live:hover {
+    transform: translateY(-3px);
+    border-color: rgba(62, 228, 255, 0.42);
+    background: var(--surface-hover);
+  }
+  .card.soon {
+    opacity: 0.84;
+  }
+
+  .card-media {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background: #070b14;
+    overflow: hidden;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  .card-media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .badge {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font: 700 10px/1 var(--mono);
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    backdrop-filter: blur(8px);
+  }
+  .badge.live {
+    background: rgba(8, 34, 24, 0.88);
+    border: 1px solid rgba(68, 223, 163, 0.55);
+    color: var(--emerald);
+  }
+  .badge.soon {
+    background: rgba(28, 20, 8, 0.88);
+    border: 1px solid rgba(255, 176, 58, 0.45);
+    color: var(--amber);
+  }
+
+  /* Teaser graphic for Episode 2 card */
+  .ep2-art {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    background:
+      radial-gradient(circle at 50% 50%, rgba(62, 228, 255, 0.08), transparent 65%),
+      linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 100% 100%, 28px 28px, 28px 28px;
+  }
+  .factions {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+  }
+  .orb {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    position: relative;
+  }
+  .orb.enforcer {
+    background: radial-gradient(circle at 35% 35%, #7de9ff, #1f7ae0);
+    box-shadow: 0 0 20px rgba(62, 228, 255, 0.45);
+  }
+  .orb.bystander {
+    background: radial-gradient(circle at 35% 35%, #fff5d6, #e6b85c);
+    box-shadow: 0 0 18px rgba(255, 224, 138, 0.32);
+  }
+  .orb.greedy {
+    background: radial-gradient(circle at 35% 35%, #ff857a, #d92638);
+    box-shadow: 0 0 20px rgba(255, 82, 99, 0.45);
+  }
+  .ep2-caption {
+    font: 600 11px/1 var(--mono);
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .card-body {
+    padding: 20px 22px 22px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+  .card-ep {
+    font: 700 11px/1 var(--mono);
+    letter-spacing: 0.1em;
+    color: var(--cyan);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .card.soon .card-ep { color: var(--amber); }
+  .card h3 {
+    margin: 0 0 10px;
+    font: 750 20px/1.25 var(--sans);
+    letter-spacing: -0.015em;
+  }
+  .card p {
+    margin: 0 0 18px;
+    color: var(--muted);
+    font-size: 13.5px;
+    line-height: 1.55;
+    flex: 1;
+  }
+  .tags {
+    display: flex;
+    gap: 7px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+  .tag {
+    padding: 4px 9px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #c2cee0;
+    font: 500 11px/1 var(--mono);
+  }
+  .card-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 14px;
+    border-radius: 10px;
+    background: rgba(62, 228, 255, 0.12);
+    border: 1px solid rgba(62, 228, 255, 0.35);
+    color: var(--cyan);
+    font: 700 13px/1 var(--sans);
+    text-decoration: none;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .card-cta:hover {
+    background: rgba(62, 228, 255, 0.2);
+    border-color: rgba(62, 228, 255, 0.6);
+  }
+  .card-cta.disabled {
+    background: rgba(255, 255, 255, 0.03);
+    border-color: rgba(255, 255, 255, 0.08);
+    color: var(--dim);
+    cursor: default;
+  }
+
+  footer {
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    padding: 24px 0 34px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    color: var(--dim);
+    font: 500 12px/1.4 var(--mono);
+  }
+  footer a {
+    color: var(--muted);
+    text-decoration: none;
+  }
+  footer a:hover { color: var(--ink); }
+
+  @media (max-width: 767px) {
+    .hero { padding: 44px 0 32px; }
+    .grid { grid-template-columns: 1fr; }
+    nav { gap: 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="bg-rings" aria-hidden="true">
+  <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMin slice">
+    <g fill="none" stroke="#5ca8e6" stroke-opacity="0.16">
+      <circle cx="720" cy="220" r="240"/>
+      <circle cx="720" cy="220" r="410" stroke-dasharray="6 10"/>
+      <circle cx="720" cy="220" r="590"/>
+      <circle cx="720" cy="220" r="790" stroke-dasharray="4 12"/>
+    </g>
+  </svg>
+</div>
+
+<div class="wrap">
+  <header>
+    <a class="brand" href="./">
+      <img src="./logo.png" alt="Nullarium">
+      <span>NULLARIUM</span>
+    </a>
+    <nav>
+      <a href="#experiments">Experiments</a>
+      <a href="https://www.youtube.com/@Nullarium" target="_blank" rel="noopener">YouTube ↗</a>
+      <a href="mailto:contact@nullarium.dev">Contact</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div class="kicker"><span class="dot"></span> Digital Simulation Lab</div>
+    <h1>Re-running reality in code.</h1>
+    <p>Interactive 3D simulations behind every Nullarium video — tweak the rules, break the equilibrium, and watch what emerges.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="./ep01/">Launch Episode 01 Lab →</a>
+      <a class="btn btn-ghost" href="https://www.youtube.com/@Nullarium" target="_blank" rel="noopener">Watch on YouTube</a>
+    </div>
+  </section>
+
+  <section id="experiments">
+    <div class="section-head">
+      <h2>Interactive Experiments</h2>
+      <span>Runs natively in your browser</span>
+    </div>
+
+    <div class="grid">
+      <article class="card live">
+        <div class="card-media">
+          <img src="./og-cover.png" alt="Episode 1: The Tragedy of the Commons 3D simulation">
+          <span class="badge live">Live · 3D Interactive</span>
+        </div>
+        <div class="card-body">
+          <div class="card-ep">Episode 01</div>
+          <h3>The Tragedy of the Commons</h3>
+          <p>1,000 creatures on a 16×16 board. Change one dispersal rule: 50/50 worlds survive when offspring stay near home, and 0/50 survive when they scatter.</p>
+          <div class="tags">
+            <span class="tag">Agent-Based</span>
+            <span class="tag">Evolution</span>
+            <span class="tag">Three.js 3D</span>
+          </div>
+          <a class="card-cta" href="./ep01/">
+            <span>Play 3D Simulation</span>
+            <span>→</span>
+          </a>
+        </div>
+      </article>
+
+      <article class="card soon">
+        <div class="card-media">
+          <div class="ep2-art">
+            <div class="factions">
+              <div class="orb enforcer" title="Enforcer"></div>
+              <div class="orb bystander" title="Bystander"></div>
+              <div class="orb greedy" title="Greedy"></div>
+            </div>
+            <div class="ep2-caption">Enforcers · Bystanders · Cheaters</div>
+          </div>
+          <span class="badge soon">In Development · Next Episode</span>
+        </div>
+        <div class="card-body">
+          <div class="card-ep">Episode 02</div>
+          <h3>Altruistic Punishment</h3>
+          <p>We add a second inherited gene to Scattered World: spending your own energy to punish greedy neighbors. Can enforcers save it, or do passive bystanders doom everyone?</p>
+          <div class="tags">
+            <span class="tag">Game Theory</span>
+            <span class="tag">Free-Riders</span>
+            <span class="tag">Coming Soon</span>
+          </div>
+          <span class="card-cta disabled">
+            <span>Releasing alongside Episode 02</span>
+            <span>⏳</span>
+          </span>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <footer>
+    <span>Nullarium · Built from scratch in code</span>
+    <span><a href="mailto:contact@nullarium.dev">contact@nullarium.dev</a></span>
+  </footer>
+</div>
+</body>
+</html>
