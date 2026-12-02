@@ -368,6 +368,14 @@
     color: #c2cee0;
     font: 500 11px/1 var(--mono);
   }
+  .card-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .card-actions .card-cta {
+    flex: 1 1 170px;
+  }
   .card-cta {
     display: inline-flex;
     align-items: center;
@@ -379,11 +387,25 @@
     color: var(--cyan);
     font: 700 13px/1 var(--sans);
     text-decoration: none;
-    transition: background 0.15s, border-color 0.15s;
+    white-space: nowrap;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
   }
   .card-cta:hover {
     background: rgba(62, 228, 255, 0.2);
     border-color: rgba(62, 228, 255, 0.6);
+  }
+  .card-cta.yt {
+    flex: 0 1 auto;
+    justify-content: center;
+    gap: 7px;
+    background: rgba(255, 82, 99, 0.10);
+    border-color: rgba(255, 82, 99, 0.32);
+    color: #ffadb5;
+  }
+  .card-cta.yt:hover {
+    background: rgba(255, 82, 99, 0.22);
+    border-color: rgba(255, 82, 99, 0.58);
+    color: #fff;
   }
   .card-cta.disabled {
     background: rgba(255, 255, 255, 0.03);
@@ -458,7 +480,7 @@
     <p>Interactive 3D simulations behind every Nullarium video — tweak the rules, break the equilibrium, and watch what emerges.</p>
     <div class="hero-actions">
       <a class="btn btn-primary" href="./ep01/">Launch Episode 01 Lab →</a>
-      <a class="btn btn-ghost" href="https://www.youtube.com/@Nullariumm" target="_blank" rel="noopener">Watch on YouTube</a>
+      <a class="btn btn-ghost" href="https://youtu.be/_N5RfmfXams" target="_blank" rel="noopener">▶ Watch Episode 1</a>
     </div>
   </section>
 
@@ -485,10 +507,15 @@
             <span class="tag">Evolution</span>
             <span class="tag">Three.js 3D</span>
           </div>
-          <a class="card-cta" href="./ep01/">
-            <span>Play 3D Simulation</span>
-            <span>→</span>
-          </a>
+          <div class="card-actions">
+            <a class="card-cta" href="./ep01/">
+              <span>Play 3D Simulation</span>
+              <span>→</span>
+            </a>
+            <a class="card-cta yt" href="https://youtu.be/_N5RfmfXams" target="_blank" rel="noopener">
+              <span>▶ Watch Episode 1</span>
+            </a>
+          </div>
         </div>
       </article>
 
