@@ -1425,6 +1425,11 @@ const ENFORCER_LURE = new THREE.Color(0xb8f4ff);
 const ENFORCER_HALO = new THREE.Color(0x45d6ff);
 const LATENT_LURE = new THREE.Color(0x45d8ff);
 const LATENT_HALO = new THREE.Color(0x2882c8);
+const ZAP_FLASH_CYAN = new THREE.Color(0xaef6ff);
+const ZAP_FLASH_META = new THREE.Color(0xe7a8ff);
+
+const hitFlinch = new Map();
+const enfCharge = new Map();
 
 let showLatent = false;
 
@@ -1458,11 +1463,30 @@ function updateCrowd(creatures, t, dt, snapImmediate = false) {
     v.z += (tz - v.z) * damp;
     v.y += (ty - v.y) * damp;
 
+    let flinchK = 0;
+    const hf = hitFlinch.get(c.id);
+    if (hf) {
+      const ageH = (t - hf.t0) / 0.24;
+      if (ageH >= 0 && ageH < 1) flinchK = 1 - ageH;
+      else hitFlinch.delete(c.id);
+    }
+    let chargeK = 0;
+    const ec = enfCharge.get(c.id);
+    if (ec !== undefined) {
+      const ageE = (t - ec) / 0.22;
+      if (ageE >= 0 && ageE < 1) chargeK = 1 - ageE;
+      else enfCharge.delete(c.id);
+    }
+
     const bob = Math.sin(t * 4.5 + c.id * 1.3) * 0.014;
     const age = t - v.bornAt;
     const popIn = age < 0.22 ? 0.25 + 0.75 * Math.max(0, age / 0.22) : 1.0;
     const r = 0.125 * popIn;
-    const px = v.x, py = v.y + bob, pz = v.z;
+    const sqY = 1 - 0.32 * flinchK;
+    const sqXZ = 1 + 0.28 * flinchK;
+    const px = v.x;
+    const py = v.y + bob - r * 0.22 * flinchK;
+    const pz = v.z;
     const eNorm = clamp(c.energy / world.p.birthEnergy, 0.15, 1.0);
 
     const isGreedy = c.greed > thr;
@@ -1470,28 +1494,26 @@ function updateCrowd(creatures, t, dt, snapImmediate = false) {
 
     if (isEnforcer) {
       _cTmp.copy(ENFORCER_BODY).multiplyScalar(0.88);
-      _cCore.copy(ENFORCER_CORE).multiplyScalar(0.75 + 0.95 * eNorm);
-      _cLure.copy(ENFORCER_LURE).multiplyScalar(1.3);
+      _cCore.copy(ENFORCER_CORE).multiplyScalar(0.75 + 0.95 * eNorm + 0.35 * chargeK);
+      _cLure.copy(ENFORCER_LURE).multiplyScalar(1.3 + 0.9 * chargeK);
 
-      _vPos.set(px, py - r * 0.42, pz);
-      _vScl.set(r * 1.42, r * 0.85, r * 1.42);
+      _vPos.set(px, py - r * 0.42 * sqY, pz);
+      _vScl.set(r * (1.42 + 0.28 * chargeK), r * 0.85, r * (1.42 + 0.28 * chargeK));
       _m4.compose(_vPos, _qY, _vScl);
       crowdHalo.setMatrixAt(haloCount, _m4);
-      crowdHalo.setColorAt(haloCount, _cHalo.copy(ENFORCER_HALO).multiplyScalar(1.18));
+      crowdHalo.setColorAt(haloCount, _cHalo.copy(ENFORCER_HALO).multiplyScalar(1.18 + 0.65 * chargeK));
       haloCount++;
     } else if (!isGreedy) {
-      // Bystander: warm cream-yellow below threshold
       heatThreeColor(Math.min(c.greed, thr * 0.85), _cTmp);
       _cCore.copy(_cTmp).lerp(_cWhite, 0.52).multiplyScalar(0.68 + 0.95 * eNorm);
       _cLure.copy(_cTmp).lerp(_cWhite, 0.65).multiplyScalar(1.18);
       _cTmp.multiplyScalar(0.86);
     } else {
-      // Greedy: orange to crimson heat gradient
       heatThreeColor(Math.max(c.greed, thr + 0.04), _cTmp);
       _cCore.copy(_cTmp).lerp(_cWhite, 0.55).multiplyScalar(0.7 + 1.1 * eNorm);
       if (showLatent && c.punisher) {
         _cLure.copy(LATENT_LURE).multiplyScalar(1.35);
-        _vPos.set(px, py - r * 0.42, pz);
+        _vPos.set(px, py - r * 0.42 * sqY, pz);
         _vScl.set(r * 1.16, r * 0.72, r * 1.16);
         _m4.compose(_vPos, _qY, _vScl);
         crowdHalo.setMatrixAt(haloCount, _m4);
@@ -1503,28 +1525,38 @@ function updateCrowd(creatures, t, dt, snapImmediate = false) {
       _cTmp.multiplyScalar(0.86);
     }
 
-    _vPos.set(px, py, pz); _vScl.set(r, r, r); _m4.compose(_vPos, _qY, _vScl);
+    if (flinchK > 0) {
+      const flashCol = hf.isMeta ? ZAP_FLASH_META : ZAP_FLASH_CYAN;
+      _cTmp.lerp(flashCol, 0.72 * flinchK);
+      _cCore.lerp(flashCol, 0.8 * flinchK);
+    }
+
+    _vPos.set(px, py, pz); _vScl.set(r * sqXZ, r * sqY, r * sqXZ); _m4.compose(_vPos, _qY, _vScl);
     crowdBody.setMatrixAt(count, _m4);
     crowdBody.setColorAt(count, _cTmp);
 
-    _vPos.set(px, py - r * 0.24, pz); _vScl.setScalar(r * (0.38 + 0.16 * eNorm)); _m4.compose(_vPos, _qY, _vScl);
+    _vPos.set(px, py - r * 0.24 * sqY, pz); _vScl.setScalar(r * (0.38 + 0.16 * eNorm) * (1 - 0.15 * flinchK)); _m4.compose(_vPos, _qY, _vScl);
     crowdCore.setMatrixAt(count, _m4);
     crowdCore.setColorAt(count, _cCore);
 
-    _vPos.set(px + sinY * r * 0.28, py + r * 1.18, pz + cosY * r * 0.28); _vScl.setScalar(r * 0.16); _m4.compose(_vPos, _qY, _vScl);
+    _vPos.set(px + sinY * r * 0.28, py + r * 1.18 * sqY, pz + cosY * r * 0.28); _vScl.setScalar(r * 0.16 * (1 + 0.75 * chargeK)); _m4.compose(_vPos, _qY, _vScl);
     crowdLure.setMatrixAt(count, _m4);
     crowdLure.setColorAt(count, _cLure);
 
-    _vPos.set(px + sinY * r * 0.79, py + r * 0.33, pz + cosY * r * 0.79); _vScl.set(r * 0.36, r * 0.36, r * 0.18); _m4.compose(_vPos, _qY, _vScl);
+    _vPos.set(px + sinY * r * 0.79 * sqXZ, py + r * 0.33 * sqY, pz + cosY * r * 0.79 * sqXZ); _vScl.set(r * 0.36, r * 0.36 * sqY, r * 0.18); _m4.compose(_vPos, _qY, _vScl);
     crowdSclera.setMatrixAt(count, _m4);
 
-    _vPos.set(px + sinY * r * 0.93, py + r * 0.33, pz + cosY * r * 0.93); _vScl.set(r * 0.18, r * 0.18, r * 0.1); _m4.compose(_vPos, _qY, _vScl);
+    _vPos.set(px + sinY * r * 0.93 * sqXZ, py + r * 0.33 * sqY, pz + cosY * r * 0.93 * sqXZ); _vScl.set(r * 0.18, r * 0.18 * sqY, r * 0.1); _m4.compose(_vPos, _qY, _vScl);
     crowdPupil.setMatrixAt(count, _m4);
     count++;
   }
 
   for (const id of crowdVis.keys()) {
-    if (!liveIds.has(id)) crowdVis.delete(id);
+    if (!liveIds.has(id)) {
+      crowdVis.delete(id);
+      hitFlinch.delete(id);
+      enfCharge.delete(id);
+    }
   }
   for (const m of [crowdBody, crowdCore, crowdLure, crowdSclera, crowdPupil]) {
     m.count = count;
@@ -1536,8 +1568,8 @@ function updateCrowd(creatures, t, dt, snapImmediate = false) {
   if (crowdHalo.instanceColor) crowdHalo.instanceColor.needsUpdate = true;
 }
 
-// ---------- Punishment Zaps (Line2 electric bolts from world.lastEvents) ----------
-const MAX_ZAPS = 72, ZAP_PTS = 7;
+// ---------- Punishment Zaps, Branches & Zap-KO Shatter ----------
+const MAX_ZAPS = 72, ZAP_PTS = 9;
 const zapPool = [];
 for (let i = 0; i < MAX_ZAPS; i++) {
   const geo = new LineGeometry();
@@ -1565,6 +1597,71 @@ for (let i = 0; i < MAX_ZAPS; i++) {
   });
 }
 
+const MAX_BRANCHES = 36, BRANCH_PTS = 4;
+const branchPool = [];
+for (let i = 0; i < MAX_BRANCHES; i++) {
+  const geo = new LineGeometry();
+  geo.setPositions(new Float32Array(BRANCH_PTS * 3));
+  const mat = new LineMaterial({
+    color: 0x9cf3ff,
+    linewidth: 1.5,
+    transparent: true,
+    opacity: 0,
+    worldUnits: false,
+    resolution: new THREE.Vector2(view.w, view.h),
+  });
+  const line = new Line2(geo, mat);
+  line.visible = false;
+  line.frustumCulled = false;
+  scene.add(line);
+  branchPool.push({
+    line, mat, geo,
+    pts: new Float32Array(BRANCH_PTS * 3),
+    active: false,
+    t0: 0,
+    seed: i * 29 + 5,
+    p0: new THREE.Vector3(),
+    p1: new THREE.Vector3(),
+  });
+}
+
+const MAX_EMBERS = 640;
+const emberMesh = new THREE.InstancedMesh(
+  LOW_SPHERE,
+  new THREE.MeshBasicMaterial({ toneMapped: false, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }),
+  MAX_EMBERS
+);
+emberMesh.count = 0;
+emberMesh.frustumCulled = false;
+scene.add(emberMesh);
+const emberPool = Array.from({ length: MAX_EMBERS }, () => ({
+  active: false, t0: 0, dur: 0.52,
+  x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
+  floorY: 0.1, sz: 0.036,
+  col: new THREE.Color(0xff5a66),
+}));
+let emberCursor = 0;
+const EMBER_COLORS = [0xff3d55, 0xff9838, 0x7af3ff];
+const EMBER_META_COLORS = [0xe78aff, 0xffd07a, 0x7af3ff];
+
+const MAX_RINGS = 28;
+const ringGeo = new THREE.RingGeometry(0.74, 1.0, 24);
+ringGeo.rotateX(-Math.PI / 2);
+const shockRingMesh = new THREE.InstancedMesh(
+  ringGeo,
+  new THREE.MeshBasicMaterial({ toneMapped: false, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide }),
+  MAX_RINGS
+);
+shockRingMesh.count = 0;
+shockRingMesh.frustumCulled = false;
+scene.add(shockRingMesh);
+const ringPool = Array.from({ length: MAX_RINGS }, () => ({
+  active: false, t0: 0, x: 0, y: 0, z: 0, col: new THREE.Color(0x66ebff),
+}));
+let ringCursor = 0;
+const _qId = new THREE.Quaternion();
+const _cEmber = new THREE.Color();
+
 function getCreatureWorldPos(id, patch, target) {
   const ox = (hash01(id * 2 + 1) - 0.5) * 0.54;
   const oz = (hash01(id * 2 + 2) - 0.5) * 0.54;
@@ -1578,16 +1675,71 @@ function getCreatureWorldPos(id, patch, target) {
 }
 
 let zapSeedCounter = 1;
-function spawnZap(fromId, toId, patch, t, isMeta = false) {
+function spawnBranch(pStart, pEnd, t, isMeta, seed) {
+  const slot = branchPool.find((b) => !b.active) ?? branchPool[0];
+  slot.active = true;
+  slot.t0 = t;
+  slot.seed = seed;
+  slot.mat.color.setHex(isMeta ? 0xe79aff : 0x9cf3ff);
+  const sMid = 0.42 + hash01(seed * 3) * 0.24;
+  slot.p0.set(
+    lerp(pStart.x, pEnd.x, sMid),
+    lerp(pStart.y, pEnd.y, sMid) + Math.sin(sMid * Math.PI) * 0.16,
+    lerp(pStart.z, pEnd.z, sMid)
+  );
+  const ang = hash01(seed * 7) * Math.PI * 2;
+  const reach = 0.16 + hash01(seed * 11) * 0.16;
+  slot.p1.set(
+    slot.p0.x + Math.cos(ang) * reach,
+    Math.max(pEnd.y - 0.04, slot.p0.y + (hash01(seed * 13) - 0.35) * 0.14),
+    slot.p0.z + Math.sin(ang) * reach
+  );
+  slot.line.visible = true;
+}
+
+function spawnZap(fromId, toId, patch, t, isMeta = false, isKO = false, allowBranch = false) {
   const slot = zapPool.find((z) => !z.active) ?? zapPool[0];
   slot.active = true;
   slot.t0 = t;
   slot.seed = (zapSeedCounter = (zapSeedCounter + 1) | 0);
-  slot.mat.color.setHex(isMeta ? 0xd97cff : 0x5be7ff);
-  slot.mat.linewidth = isMeta ? 2.0 : 2.6;
+  slot.mat.color.setHex(isKO ? (isMeta ? 0xf2b5ff : 0xaef8ff) : (isMeta ? 0xd97cff : 0x5be7ff));
+  slot.mat.linewidth = isKO ? (isMeta ? 2.5 : 3.4) : (isMeta ? 2.0 : 2.6);
   getCreatureWorldPos(fromId, patch, slot.p0);
   getCreatureWorldPos(toId, patch, slot.p1);
   slot.line.visible = true;
+  if (allowBranch) spawnBranch(slot.p0, slot.p1, t, isMeta, slot.seed);
+  return slot.p1;
+}
+
+function spawnKoBurst(pos, patch, t, isMeta = false) {
+  const floorY = tileHVis[patch] + 0.03;
+  const palette = isMeta ? EMBER_META_COLORS : EMBER_COLORS;
+  for (let i = 0; i < 12; i++) {
+    const e = emberPool[emberCursor];
+    emberCursor = (emberCursor + 1) % MAX_EMBERS;
+    e.active = true;
+    e.t0 = t;
+    e.dur = 0.44 + (i % 4) * 0.06;
+    e.x = pos.x + (Math.random() - 0.5) * 0.05;
+    e.y = pos.y + 0.02;
+    e.z = pos.z + (Math.random() - 0.5) * 0.05;
+    const ang = (i / 12) * Math.PI * 2 + Math.random() * 0.45;
+    const spd = 0.9 + Math.random() * 1.4;
+    e.vx = Math.cos(ang) * spd;
+    e.vy = 1.25 + Math.random() * 1.55;
+    e.vz = Math.sin(ang) * spd;
+    e.floorY = floorY;
+    e.sz = 0.024 + (i % 3) * 0.011;
+    e.col.setHex(palette[i % palette.length]).multiplyScalar(1.35);
+  }
+  const ring = ringPool[ringCursor];
+  ringCursor = (ringCursor + 1) % MAX_RINGS;
+  ring.active = true;
+  ring.t0 = t;
+  ring.x = pos.x;
+  ring.y = tileHVis[patch] + 0.025;
+  ring.z = pos.z;
+  ring.col.setHex(isMeta ? 0xe78aff : 0x66ebff).multiplyScalar(1.25);
 }
 
 function updateZaps(t, enabled) {
@@ -1604,15 +1756,92 @@ function updateZaps(t, enabled) {
     for (let i = 0; i < ZAP_PTS; i++) {
       const s = i / (ZAP_PTS - 1);
       const env = Math.sin(s * Math.PI);
-      const jx = i === 0 || i === ZAP_PTS - 1 ? 0 : (hash01(z.seed * 31 + i * 7) - 0.5) * 0.11 * env;
-      const jz = i === 0 || i === ZAP_PTS - 1 ? 0 : (hash01(z.seed * 47 + i * 11) - 0.5) * 0.11 * env;
+      const jx = i === 0 || i === ZAP_PTS - 1 ? 0 : (hash01(z.seed * 31 + i * 7) - 0.5) * 0.13 * env;
+      const jz = i === 0 || i === ZAP_PTS - 1 ? 0 : (hash01(z.seed * 47 + i * 11) - 0.5) * 0.13 * env;
       pos[i * 3] = lerp(z.p0.x, z.p1.x, s) + jx;
-      pos[i * 3 + 1] = lerp(z.p0.y, z.p1.y, s) + env * 0.16;
+      pos[i * 3 + 1] = lerp(z.p0.y, z.p1.y, s) + env * 0.17;
       pos[i * 3 + 2] = lerp(z.p0.z, z.p1.z, s) + jz;
     }
     z.geo.setPositions(pos);
-    z.mat.opacity = 0.92 * (1 - k);
+    z.mat.opacity = 0.94 * (1 - k);
   }
+
+  const BDUR = 0.24;
+  for (const b of branchPool) {
+    if (!b.active) continue;
+    const k = (t - b.t0) / BDUR;
+    if (!enabled || k >= 1 || k < 0) {
+      b.active = false;
+      b.line.visible = false;
+      continue;
+    }
+    const pos = b.pts;
+    for (let i = 0; i < BRANCH_PTS; i++) {
+      const s = i / (BRANCH_PTS - 1);
+      const env = Math.sin(s * Math.PI);
+      const jx = i === 0 ? 0 : (hash01(b.seed * 19 + i * 5) - 0.5) * 0.08;
+      const jz = i === 0 ? 0 : (hash01(b.seed * 23 + i * 9) - 0.5) * 0.08;
+      pos[i * 3] = lerp(b.p0.x, b.p1.x, s) + jx;
+      pos[i * 3 + 1] = lerp(b.p0.y, b.p1.y, s) + env * 0.05;
+      pos[i * 3 + 2] = lerp(b.p0.z, b.p1.z, s) + jz;
+    }
+    b.geo.setPositions(pos);
+    b.mat.opacity = 0.82 * (1 - k);
+  }
+}
+
+function updateEmbersAndRings(dt, t, enabled) {
+  let eCount = 0;
+  for (const e of emberPool) {
+    if (!e.active) continue;
+    const k = (t - e.t0) / e.dur;
+    if (!enabled || k >= 1 || k < 0) {
+      e.active = false;
+      continue;
+    }
+    e.vy -= 6.5 * dt;
+    e.x += e.vx * dt;
+    e.y += e.vy * dt;
+    e.z += e.vz * dt;
+    if (e.y < e.floorY) {
+      e.y = e.floorY;
+      e.vy = Math.abs(e.vy) * 0.28;
+      e.vx *= 0.7;
+      e.vz *= 0.7;
+    }
+    const fade = 1 - k;
+    const sc = e.sz * (0.35 + 0.65 * fade);
+    _vPos.set(e.x, e.y, e.z);
+    _vScl.setScalar(sc);
+    _m4.compose(_vPos, _qId, _vScl);
+    emberMesh.setMatrixAt(eCount, _m4);
+    emberMesh.setColorAt(eCount, _cEmber.copy(e.col).multiplyScalar(fade));
+    eCount++;
+  }
+  emberMesh.count = eCount;
+  emberMesh.instanceMatrix.needsUpdate = true;
+  if (emberMesh.instanceColor) emberMesh.instanceColor.needsUpdate = true;
+
+  let rCount = 0;
+  const RDUR = 0.36;
+  for (const r of ringPool) {
+    if (!r.active) continue;
+    const k = (t - r.t0) / RDUR;
+    if (!enabled || k >= 1 || k < 0) {
+      r.active = false;
+      continue;
+    }
+    const rad = lerp(0.08, 0.46, 1 - Math.pow(1 - k, 2));
+    _vPos.set(r.x, r.y, r.z);
+    _vScl.set(rad, 1, rad);
+    _m4.compose(_vPos, _qId, _vScl);
+    shockRingMesh.setMatrixAt(rCount, _m4);
+    shockRingMesh.setColorAt(rCount, _cEmber.copy(r.col).multiplyScalar(1 - k));
+    rCount++;
+  }
+  shockRingMesh.count = rCount;
+  shockRingMesh.instanceMatrix.needsUpdate = true;
+  if (shockRingMesh.instanceColor) shockRingMesh.instanceColor.needsUpdate = true;
 }
 
 // ---------- Birth & Dispersal Arcs (torus wrap-safe) ----------
@@ -1763,8 +1992,15 @@ function initWorld() {
   extinctShown = false;
   hideExtinctOverlay();
   crowdVis.clear();
+  hitFlinch.clear();
+  enfCharge.clear();
   for (const a of arcPool) { a.active = false; a.line.visible = false; }
   for (const z of zapPool) { z.active = false; z.line.visible = false; }
+  for (const b of branchPool) { b.active = false; b.line.visible = false; }
+  for (const e of emberPool) e.active = false;
+  for (const r of ringPool) r.active = false;
+  emberMesh.count = 0;
+  shockRingMesh.count = 0;
   tickAccum = 0;
   elSeedTag.textContent = `Seed ${cfg.seed} · Turn 0`;
   recordHistory();
@@ -1784,18 +2020,43 @@ function stepWorldOnce() {
   recordHistory();
 
   if (showZaps && world.lastEvents.length > 0) {
-    let zapped = 0;
+    const aliveIds = new Set();
+    for (const c of world.creatures) aliveIds.add(c.id);
+    let zapped = 0, koCount = 0, branchCount = 0;
     for (const ev of world.lastEvents) {
       if (zapped >= 16) break;
       const eId = ev.enforcers[0];
+      for (let i = 0; i < Math.min(3, ev.enforcers.length); i++) enfCharge.set(ev.enforcers[i], simTime);
       for (const tId of ev.targets) {
         if (zapped >= 16) break;
-        spawnZap(eId, tId, ev.patch, simTime, false);
+        const isKO = !aliveIds.has(tId);
+        const allowBr = branchCount < 10 && (isKO || (zapped & 1) === 0);
+        const hitPos = spawnZap(eId, tId, ev.patch, simTime, false, isKO, allowBr);
+        if (allowBr) branchCount++;
+        if (isKO) {
+          if (koCount < 6) {
+            spawnKoBurst(hitPos, ev.patch, simTime, false);
+            koCount++;
+          }
+        } else {
+          hitFlinch.set(tId, { t0: simTime, isMeta: false });
+        }
         zapped++;
       }
       for (const mId of ev.metaTargets) {
         if (zapped >= 16) break;
-        spawnZap(eId, mId, ev.patch, simTime, true);
+        const isKO = !aliveIds.has(mId);
+        const allowBr = branchCount < 10 && isKO;
+        const hitPos = spawnZap(eId, mId, ev.patch, simTime, true, isKO, allowBr);
+        if (allowBr) branchCount++;
+        if (isKO) {
+          if (koCount < 6) {
+            spawnKoBurst(hitPos, ev.patch, simTime, true);
+            koCount++;
+          }
+        } else {
+          hitFlinch.set(mId, { t0: simTime, isMeta: true });
+        }
         zapped++;
       }
     }
@@ -2322,6 +2583,7 @@ window.addEventListener('resize', () => {
   bloomPass.resolution.set(view.w * view.dpr, view.h * view.dpr);
   for (const a of arcPool) a.mat.resolution.set(view.w, view.h);
   for (const z of zapPool) z.mat.resolution.set(view.w, view.h);
+  for (const b of branchPool) b.mat.resolution.set(view.w, view.h);
   drawChart();
 });
 
@@ -2372,6 +2634,7 @@ function animate(now) {
   updateCrowd(world.creatures, simTime, dt, false);
   updateArcs(simTime, showArcs);
   updateZaps(simTime, showZaps);
+  updateEmbersAndRings(dt, simTime, showZaps);
   if (selectedPatch !== null) {
     reticleMesh.position.y = tileHVis[selectedPatch] + 0.015;
   }
