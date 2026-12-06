@@ -628,6 +628,129 @@
   #btnStartSim:hover { filter: brightness(1.08); }
   #btnStartSim:active { transform: scale(0.99); }
 
+  /* ---------- Extinction Summary Overlay ---------- */
+  #extinctOverlay {
+    position: fixed;
+    left: calc((100vw - var(--drawer-reserve)) / 2);
+    top: 50%;
+    transform: translate(-50%, -50%) scale(1);
+    width: min(430px, calc(100vw - var(--drawer-reserve) - 48px));
+    z-index: 32;
+    padding: 16px 18px;
+    border-radius: 16px;
+    background: rgba(12, 15, 24, 0.92);
+    border: 1px solid rgba(255, 90, 95, 0.42);
+    backdrop-filter: blur(18px);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), 0 0 32px rgba(255, 90, 95, 0.14);
+    transition: opacity 0.24s ease, transform 0.24s ease;
+  }
+  #extinctOverlay.hidden {
+    opacity: 0;
+    transform: translate(-50%, -46%) scale(0.97);
+    pointer-events: none;
+  }
+  .ext-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+  .ext-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .ext-badge {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(255, 90, 95, 0.18);
+    border: 1px solid rgba(255, 90, 95, 0.52);
+    color: var(--red);
+    font: 700 10px/1 var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .ext-title {
+    font: 700 15px/1.2 var(--sans);
+    color: var(--ink);
+  }
+  .ext-close {
+    background: none;
+    border: 0;
+    color: var(--muted);
+    font: 600 15px/1 var(--mono);
+    cursor: pointer;
+    padding: 2px 4px;
+    line-height: 1;
+  }
+  .ext-close:hover { color: var(--ink); }
+  .ext-sub {
+    margin: 0 0 12px;
+    font: 400 12px/1.45 var(--sans);
+    color: var(--muted);
+  }
+  .ext-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .ext-stat {
+    padding: 8px 9px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .ext-stat .ek {
+    font: 600 9.5px/1.1 var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .ext-stat .ev {
+    margin-top: 4px;
+    font: 700 13px/1.15 var(--mono);
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .ext-stat .ev.red { color: #ff8e92; }
+  .ext-stat .ev.blue { color: var(--blue); }
+  .ext-stat .ev.amber { color: #ffd085; }
+  .ext-actions {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+  }
+  .ext-btn {
+    padding: 9px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--ink);
+    font: 600 12px/1.15 var(--sans);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .ext-btn:hover {
+    background: rgba(255, 255, 255, 0.11);
+    border-color: rgba(255, 255, 255, 0.25);
+  }
+  .ext-btn.primary {
+    background: rgba(255, 90, 95, 0.18);
+    border-color: rgba(255, 90, 95, 0.5);
+    color: #ffd3d5;
+  }
+  .ext-btn.primary:hover { background: rgba(255, 90, 95, 0.28); }
+  .ext-btn.accent {
+    background: rgba(82, 209, 162, 0.16);
+    border-color: rgba(82, 209, 162, 0.48);
+    color: #9af0cf;
+  }
+  .ext-btn.accent:hover { background: rgba(82, 209, 162, 0.26); }
+
   #errBox {
     position: fixed;
     inset: 0;
@@ -682,6 +805,8 @@
     #drawer.collapsed { transform: translateY(-20px); visibility: hidden; }
     #patchInspector { left: 14px; bottom: 146px; }
     #startOverlay { bottom: 14px; padding: 14px; width: calc(100vw - 28px); }
+    #extinctOverlay { left: 50%; width: calc(100vw - 28px); max-width: 360px; padding: 14px; }
+    .ext-stats { gap: 6px; }
     .world-cards { grid-template-columns: 1fr; gap: 6px; }
   }
 </style>
@@ -777,6 +902,37 @@
     </button>
   </div>
   <button type="button" id="btnStartSim">▶ Start Simulation</button>
+</div>
+
+<div id="extinctOverlay" class="hidden" role="dialog" aria-labelledby="extTitle">
+  <div class="ext-head">
+    <div class="ext-title-wrap">
+      <span class="ext-badge">Extinct</span>
+      <span class="ext-title" id="extTitle">World Collapsed</span>
+    </div>
+    <button type="button" class="ext-close" id="extClose" title="Dismiss (Esc)">✕</button>
+  </div>
+  <p class="ext-sub" id="extSub">The last Lum starved out after stripping the grass bare.</p>
+  <div class="ext-stats">
+    <div class="ext-stat">
+      <div class="ek">Extinct Turn</div>
+      <div class="ev red" id="extTurn">0</div>
+    </div>
+    <div class="ext-stat">
+      <div class="ek">Peak Pop</div>
+      <div class="ev blue" id="extPeakPop">0</div>
+    </div>
+    <div class="ext-stat">
+      <div class="ek">Peak Greed</div>
+      <div class="ev amber" id="extPeakGreed">0%</div>
+    </div>
+  </div>
+  <div class="ext-actions">
+    <button type="button" class="ext-btn primary" id="btnExtReplay">↻ Replay Seed</button>
+    <button type="button" class="ext-btn" id="btnExtRnd">🎲 Random Seed</button>
+    <button type="button" class="ext-btn accent" data-preset="local">Local (0% · 50/50)</button>
+    <button type="button" class="ext-btn" data-preset="tipping">Tipping (10% Mix)</button>
+  </div>
 </div>
 
 <button id="drawerToggle" type="button" aria-expanded="false" aria-controls="drawer">⚙ Controls</button>
@@ -1340,6 +1496,8 @@ let showArcs = true;
 let selectedPatch = null;
 let simTime = 0;
 let tickAccum = 0;
+let runStats = { peakPop: 0, peakPopTick: 0, peakGreed: 0, peakGreedTick: 0 };
+let extinctShown = false;
 
 const elTurn = document.getElementById('mTurn');
 const elPop = document.getElementById('mPop');
@@ -1348,18 +1506,53 @@ const elGreedPin = document.getElementById('greedPin');
 const elGrass = document.getElementById('mGrass');
 const elBadge = document.getElementById('statusBadge');
 
+const extinctOverlay = document.getElementById('extinctOverlay');
+const elExtTitle = document.getElementById('extTitle');
+const elExtSub = document.getElementById('extSub');
+const elExtTurn = document.getElementById('extTurn');
+const elExtPeakPop = document.getElementById('extPeakPop');
+const elExtPeakGreed = document.getElementById('extPeakGreed');
+
+function hideExtinctOverlay() {
+  extinctOverlay.classList.add('hidden');
+}
+
+function showExtinctOverlay() {
+  if (extinctShown || !world || world.creatures.length > 0) return;
+  extinctShown = true;
+  const st = world.stats();
+  elExtTitle.textContent = `World Collapsed · Seed ${cfg.seed}`;
+  elExtSub.textContent = `At ${Math.round(cfg.mixing * 100)}% mixing, overgrazers outbred restraint until the board ran out of grass. Close to inspect the empty board, or try another run.`;
+  elExtTurn.textContent = fmtInt(st.tick);
+  elExtPeakPop.textContent = `${fmtInt(runStats.peakPop)} · T${fmtInt(runStats.peakPopTick)}`;
+  elExtPeakGreed.textContent = `${(runStats.peakGreed * 100).toFixed(1)}% · T${fmtInt(runStats.peakGreedTick)}`;
+  extinctOverlay.classList.remove('hidden');
+}
+
 function recordHistory() {
   const st = world.stats();
+  const g = st.meanGreed ?? 0;
+  if (st.population > runStats.peakPop) {
+    runStats.peakPop = st.population;
+    runStats.peakPopTick = st.tick;
+  }
+  if (g > runStats.peakGreed) {
+    runStats.peakGreed = g;
+    runStats.peakGreedTick = st.tick;
+  }
   history.push({
     tick: st.tick,
     pop: st.population,
-    greed: st.meanGreed ?? 0,
+    greed: g,
   });
 }
 
 function initWorld() {
   world = new World({ ...cfg });
   history = [];
+  runStats = { peakPop: 0, peakPopTick: 0, peakGreed: 0, peakGreedTick: 0 };
+  extinctShown = false;
+  hideExtinctOverlay();
   crowdVis.clear();
   for (const a of arcPool) { a.active = false; a.line.visible = false; }
   tickAccum = 0;
@@ -1636,12 +1829,35 @@ document.getElementById('btnStep').addEventListener('click', () => {
   syncPlayBtn();
   stepWorldOnce();
   updateHudAndChart();
+  if (world.creatures.length === 0) showExtinctOverlay();
 });
 document.getElementById('btnReset').addEventListener('click', () => {
   initWorld();
   running = true;
   syncPlayBtn();
   dismissStartOverlay();
+});
+
+document.getElementById('extClose').addEventListener('click', hideExtinctOverlay);
+document.getElementById('btnExtReplay').addEventListener('click', () => {
+  dismissStartOverlay();
+  initWorld();
+  running = true;
+  syncPlayBtn();
+});
+document.getElementById('btnExtRnd').addEventListener('click', () => {
+  dismissStartOverlay();
+  cfg.seed = Math.floor(Math.random() * 9999) + 1;
+  inSeed.value = String(cfg.seed);
+  initWorld();
+  running = true;
+  syncPlayBtn();
+});
+extinctOverlay.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-preset]');
+  if (!btn) return;
+  dismissStartOverlay();
+  applyPresetKey(btn.dataset.preset, true);
 });
 
 document.getElementById('speedRow').addEventListener('click', (e) => {
@@ -1800,9 +2016,12 @@ window.addEventListener('keydown', (e) => {
     btnPlay.click();
   } else if (e.key === 'r' || e.key === 'R') {
     document.getElementById('btnReset').click();
-  } else if (e.key === 'Escape' && selectedPatch !== null) {
-    selectedPatch = null;
-    updateInspector();
+  } else if (e.key === 'Escape') {
+    if (!extinctOverlay.classList.contains('hidden')) hideExtinctOverlay();
+    if (selectedPatch !== null) {
+      selectedPatch = null;
+      updateInspector();
+    }
   }
 });
 
@@ -1844,6 +2063,7 @@ function animate(now) {
     if (world.creatures.length === 0) {
       running = false;
       syncPlayBtn();
+      showExtinctOverlay();
     } else {
       tickAccum += dt * tps;
       let stepsThisFrame = 0;
@@ -1853,6 +2073,11 @@ function animate(now) {
         stepsThisFrame++;
       }
       if (stepsThisFrame > 0) updateHudAndChart();
+      if (world.creatures.length === 0) {
+        running = false;
+        syncPlayBtn();
+        showExtinctOverlay();
+      }
     }
   }
 
