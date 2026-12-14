@@ -1,0 +1,1801 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nullarium · Ep. 03 Reputation, Gossip & The Witch-Hunt Trap (3D Lab)</title>
+<meta name="description" content="Interactive 3D reputation & gossip simulation from Nullarium Episode 3. Test Stern Judging vs Image Scoring, push the 3% mistake cliff, and unlock Forgiveness, Corroboration, Direct Verify, and Community Roots live.">
+<link rel="canonical" href="https://nullarium.dev/ep03/">
+
+<!-- Open Graph / Discord / X -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nullarium">
+<meta property="og:url" content="https://nullarium.dev/ep03/">
+<meta property="og:title" content="Ep. 03 · I Gave 1,000 Creatures Gossip. 3% Mistakes Killed Them All.">
+<meta property="og:description" content="Interactive 3D reputation & gossip lab: gossip saves 50/50 worlds until 3% honest observation mistakes trigger a self-destructing witch hunt.">
+<meta property="og:image" content="https://nullarium.dev/ep03-cover.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="720">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Ep. 03 · Reputation, Gossip & The Witch-Hunt Trap">
+<meta name="twitter:image" content="https://nullarium.dev/ep03-cover.png">
+
+<meta name="theme-color" content="#080a0f">
+<link rel="icon" type="image/png" sizes="48x48" href="../favicon-48.png">
+<link rel="icon" type="image/png" sizes="180x180" href="../favicon-180.png">
+<link rel="apple-touch-icon" sizes="180x180" href="../favicon-180.png">
+
+<style>
+  :root {
+    --bg: #080a0f;
+    --panel: rgba(11, 15, 23, 0.82);
+    --panel-border: rgba(255, 255, 255, 0.11);
+    --ink: #f2f4f8;
+    --muted: #98a2b3;
+    --dim: #667085;
+    --emerald: #52d1a2;
+    --gold: #f7c948;
+    --silver: #c9d6ea;
+    --orange: #ff9838;
+    --amber: #ffb03a;
+    --red: #ff5a5f;
+    --cyan: #45e6ff;
+    --mono: ui-monospace, "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --drawer-w: 322px;
+    --drawer-gap: 20px;
+    --drawer-reserve: 0px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    font: 13px/1.45 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  #stageWrap { position: fixed; inset: 0; z-index: 1; }
+  canvas.webgl { display: block; width: 100%; height: 100%; outline: none; cursor: grab; }
+  canvas.webgl:active { cursor: grabbing; }
+
+  /* ---------- Top-Left Frameless HUD ---------- */
+  #hudTopLeft {
+    position: fixed;
+    top: 20px;
+    left: 24px;
+    z-index: 10;
+    pointer-events: none;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+  }
+  .top-pills {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+    pointer-events: auto;
+  }
+  .back-pill, .yt-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font: 600 10.5px/1 var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-decoration: none;
+    white-space: nowrap;
+    pointer-events: auto;
+    backdrop-filter: blur(8px);
+    transition: color 0.15s, border-color 0.15s, background 0.15s;
+  }
+  .back-pill {
+    background: rgba(11, 15, 23, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--muted);
+  }
+  .back-pill:hover { color: var(--ink); border-color: rgba(247, 201, 72, 0.45); }
+  .yt-pill {
+    background: rgba(255, 82, 99, 0.14);
+    border: 1px solid rgba(255, 82, 99, 0.42);
+    color: #ffb8bf;
+  }
+  .yt-pill:hover { background: rgba(255, 82, 99, 0.25); border-color: rgba(255, 82, 99, 0.72); color: #fff; }
+
+  .brand-row { display: flex; align-items: center; gap: 10px; }
+  .brand-row img {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid rgba(247, 201, 72, 0.45);
+    box-shadow: 0 0 12px rgba(247, 201, 72, 0.24);
+  }
+  .brand-kicker {
+    font: 700 11px/1 var(--mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .brand-sub {
+    margin-top: 3px;
+    font: 500 11px/1 var(--mono);
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  .status-pill {
+    margin-left: 6px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font: 700 10px/1 var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border: 1px solid rgba(247, 201, 72, 0.42);
+    background: rgba(247, 201, 72, 0.14);
+    color: var(--gold);
+  }
+  .status-pill.thriving { border-color: rgba(82, 209, 162, 0.45); background: rgba(82, 209, 162, 0.14); color: var(--emerald); }
+  .status-pill.witch { border-color: rgba(255, 152, 56, 0.48); background: rgba(255, 152, 56, 0.15); color: var(--orange); }
+  .status-pill.critical,
+  .status-pill.extinct { border-color: rgba(255, 90, 95, 0.52); background: rgba(255, 90, 95, 0.18); color: var(--red); }
+
+  .metrics {
+    margin-top: 14px;
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .metric .mk {
+    font: 600 10px/1 var(--mono);
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .metric .mv {
+    margin-top: 4px;
+    font: 700 clamp(16px, 1.5vw, 22px)/1.05 var(--mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .mv.wat { color: var(--gold); }
+  .mv.nai { color: var(--silver); }
+  .mv.grd { color: #ff7075; }
+  .mv.brd { color: var(--orange); }
+  .mv.grs { color: #7ae2bc; }
+
+  /* ---------- Bottom-Left Live 4-Line Telemetry ---------- */
+  #chartCard {
+    position: fixed;
+    left: 24px;
+    bottom: 20px;
+    z-index: 10;
+    width: 318px;
+    padding: 10px 12px 9px;
+    border-radius: 12px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+  body.pre-start #chartCard {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  .chart-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    font: 600 10px/1 var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .legend-row { display: flex; gap: 8px; }
+  .legend-row span { display: inline-flex; align-items: center; gap: 4px; }
+  .dot-wat { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
+  .dot-nai { width: 7px; height: 7px; border-radius: 50%; background: var(--silver); }
+  .dot-grd { width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+  .dot-brd { width: 7px; height: 7px; border-radius: 50%; background: var(--orange); }
+  #historyCanvas { display: block; width: 100%; height: 94px; }
+
+  /* ---------- Patch Inspector ---------- */
+  #patchInspector {
+    position: fixed;
+    left: 24px;
+    bottom: 164px;
+    z-index: 11;
+    display: none;
+    min-width: 232px;
+    max-width: calc(100vw - 28px);
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: rgba(12, 17, 26, 0.92);
+    border: 1px solid rgba(247, 201, 72, 0.45);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  }
+  .pi-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font: 700 11px/1 var(--mono);
+    letter-spacing: 0.08em;
+    color: var(--gold);
+    margin-bottom: 6px;
+  }
+  .pi-close {
+    background: none;
+    border: 0;
+    color: var(--muted);
+    cursor: pointer;
+    font: 600 13px/1 var(--mono);
+    padding: 0 2px;
+  }
+  .pi-close:hover { color: var(--ink); }
+  .pi-grid {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 3px 14px;
+    font: 500 11.5px/1.35 var(--mono);
+  }
+  .pi-grid .k { color: var(--muted); }
+  .pi-grid .v { color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+  .pi-grid .v.wat { color: var(--gold); }
+  .pi-grid .v.nai { color: var(--silver); }
+  .pi-grid .v.grd { color: #ff7075; }
+  .pi-grid .v.brd { color: var(--orange); }
+
+  /* ---------- Bottom Hint ---------- */
+  #hintPill {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 9;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(11, 15, 23, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--muted);
+    font: 500 11px/1 var(--mono);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  /* ---------- Right Collapsible Control Drawer ---------- */
+  #drawerToggle {
+    position: fixed;
+    top: 20px;
+    right: var(--drawer-gap);
+    z-index: 40;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 13px;
+    border-radius: 999px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(12px);
+    color: var(--ink);
+    font: 600 11.5px/1 var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+  #drawerToggle:hover { border-color: rgba(247, 201, 72, 0.48); color: var(--gold); }
+
+  #drawer {
+    position: fixed;
+    top: 62px;
+    right: var(--drawer-gap);
+    bottom: 20px;
+    width: var(--drawer-w);
+    max-height: calc(100vh - 82px);
+    z-index: 35;
+    display: flex;
+    flex-direction: column;
+    border-radius: 14px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(16px);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    transition: transform 0.22s ease, opacity 0.22s ease, visibility 0.22s ease;
+  }
+  #drawer.collapsed {
+    transform: translateX(360px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .drawer-scroll {
+    padding: 14px 14px 12px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255,255,255,0.18) transparent;
+  }
+  .sec {
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .sec:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 2px; }
+  .sec-title {
+    font: 700 10px/1 var(--mono);
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  button.ui-btn {
+    flex: 1 1 auto;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--ink);
+    font: 600 11.5px/1.1 var(--sans);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  button.ui-btn:hover { background: rgba(255, 255, 255, 0.11); border-color: rgba(255, 255, 255, 0.24); }
+  button.ui-btn.primary { background: rgba(82, 209, 162, 0.18); border-color: rgba(82, 209, 162, 0.45); color: var(--emerald); }
+  button.ui-btn.primary:hover { background: rgba(82, 209, 162, 0.28); }
+  .speed-row {
+    margin-top: 7px;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+  }
+  button.spd-btn {
+    padding: 5px 0;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--muted);
+    font: 600 10.5px/1 var(--mono);
+    cursor: pointer;
+  }
+  button.spd-btn.active { background: rgba(247, 201, 72, 0.18); border-color: rgba(247, 201, 72, 0.55); color: var(--gold); }
+
+  .preset-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5px;
+  }
+  button.preset-btn {
+    padding: 6px 8px;
+    border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--ink);
+    font: 600 11px/1.2 var(--sans);
+    text-align: left;
+    cursor: pointer;
+  }
+  button.preset-btn:hover { background: rgba(255, 255, 255, 0.10); }
+  button.preset-btn.active { border-color: rgba(247, 201, 72, 0.65); background: rgba(247, 201, 72, 0.16); color: #ffe8a3; }
+  button.preset-btn.fix.active { border-color: rgba(82, 209, 162, 0.68); background: rgba(82, 209, 162, 0.16); color: #a7f4d7; }
+  #presetDesc { margin-top: 6px; font: 400 11px/1.35 var(--sans); color: var(--muted); min-height: 15px; }
+
+  .ctrl { margin-bottom: 9px; }
+  .ctrl:last-child { margin-bottom: 0; }
+  .ctrl-head { display: flex; justify-content: space-between; font-size: 11.5px; margin-bottom: 3px; }
+  .ctrl-head .lbl { color: #d5dce6; }
+  .ctrl-head .val { font: 600 11.5px/1 var(--mono); color: var(--gold); font-variant-numeric: tabular-nums; }
+  select.ui-select {
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(6, 9, 15, 0.85);
+    color: var(--ink);
+    font: 600 11.5px/1.2 var(--sans);
+    cursor: pointer;
+  }
+  input[type="range"] { width: 100%; height: 4px; margin: 4px 0; accent-color: var(--gold); cursor: pointer; }
+  .seed-row { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+  input[type="number"] {
+    width: 84px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(0, 0, 0, 0.35);
+    color: var(--ink);
+    font: 600 12px/1 var(--mono);
+  }
+  .toggle-row { display: flex; gap: 10px 12px; flex-wrap: wrap; margin-bottom: 9px; }
+  label.chk { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d5dce6; cursor: pointer; }
+  label.chk input { accent-color: var(--emerald); cursor: pointer; }
+  .footer-note { text-align: center; font: 500 10.5px/1.3 var(--mono); color: var(--dim); }
+
+  /* ---------- Start & Extinction Overlays ---------- */
+  #startOverlay {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    z-index: 25;
+    width: min(560px, calc(100vw - var(--drawer-reserve) - 48px));
+    padding: 16px 18px 15px;
+    border-radius: 14px;
+    background: rgba(11, 15, 23, 0.90);
+    border: 1px solid rgba(247, 201, 72, 0.32);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.62);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+  #startOverlay.hidden { opacity: 0; pointer-events: none; transform: translate(-50%, 16px); }
+  .so-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+  .so-title { font: 700 14px/1.2 var(--sans); color: var(--ink); }
+  .so-tag { font: 600 10.5px/1 var(--mono); color: var(--gold); letter-spacing: 0.08em; text-transform: uppercase; }
+  .so-sub { font: 400 12px/1.45 var(--muted); margin: 0 0 11px; color: #b8c2d1; }
+  .world-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 11px; }
+  .world-opt {
+    padding: 9px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .world-opt:hover { background: rgba(255, 255, 255, 0.09); }
+  .world-opt.active { border-color: rgba(247, 201, 72, 0.68); background: rgba(247, 201, 72, 0.15); }
+  .wo-name { font: 700 12px/1.2 var(--sans); }
+  .wo-stat { font: 500 10.5px/1.3 var(--mono); color: var(--muted); margin-top: 2px; }
+  #btnStartSim {
+    width: 100%;
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #f7c948, #52d1a2);
+    color: #07131a;
+    font: 800 13px/1 var(--sans);
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    box-shadow: 0 8px 22px rgba(247, 201, 72, 0.22);
+  }
+  #btnStartSim:hover { filter: brightness(1.07); }
+
+  #extinctOverlay {
+    position: fixed;
+    left: calc((100vw - var(--drawer-reserve)) / 2);
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 30;
+    width: min(440px, calc(100vw - var(--drawer-reserve) - 48px));
+    padding: 18px 20px;
+    border-radius: 14px;
+    background: rgba(11, 14, 21, 0.94);
+    border: 1px solid rgba(255, 90, 95, 0.48);
+    backdrop-filter: blur(16px);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+    transition: opacity 0.22s ease, transform 0.22s ease;
+  }
+  #extinctOverlay.hidden { opacity: 0; pointer-events: none; transform: translate(-50%, -46%); }
+  .ext-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .ext-title-wrap { display: flex; align-items: center; gap: 9px; }
+  .ext-badge {
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: rgba(255, 90, 95, 0.18);
+    border: 1px solid rgba(255, 90, 95, 0.5);
+    color: var(--red);
+    font: 700 10px/1 var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .ext-title { font: 700 15px/1.2 var(--sans); color: var(--ink); }
+  .ext-close { background: none; border: 0; color: var(--muted); font: 600 15px/1 var(--mono); cursor: pointer; padding: 2px 4px; }
+  .ext-close:hover { color: var(--ink); }
+  .ext-sub { margin: 0 0 12px; font: 400 12px/1.45 var(--sans); color: #b8c2d1; }
+  .ext-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 13px; }
+  .ext-stat { padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); }
+  .ext-stat .ek { font: 600 9.5px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .ext-stat .ev { margin-top: 4px; font: 700 13.5px/1.1 var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+  .ev.gold { color: var(--gold); }
+  .ev.orange { color: var(--orange); }
+  .ev.red { color: #ff7a7d; }
+  .ev.cyan { color: var(--cyan); }
+  .ext-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+  .ext-btn {
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--ink);
+    font: 600 11.5px/1.15 var(--sans);
+    cursor: pointer;
+    text-align: center;
+  }
+  .ext-btn:hover { background: rgba(255, 255, 255, 0.12); }
+  .ext-btn.primary { background: rgba(255, 90, 95, 0.18); border-color: rgba(255, 90, 95, 0.5); color: #ffd3d5; }
+  .ext-btn.accent { background: rgba(82, 209, 162, 0.16); border-color: rgba(82, 209, 162, 0.48); color: #9af0cf; }
+  .ext-btn.cyan { background: rgba(69, 230, 255, 0.16); border-color: rgba(69, 230, 255, 0.48); color: #bdf6ff; }
+
+  #errBox { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; background: #080a0f; color: #ff7a7d; font: 600 16px/1.5 var(--sans); z-index: 60; }
+
+  @media (min-width: 768px) { body.drawer-open { --drawer-reserve: calc(var(--drawer-w) + var(--drawer-gap)); } }
+  @media (min-width: 1241px) { body.drawer-open #hintPill { left: calc(330px + (100vw - 330px - var(--drawer-reserve)) / 2); } }
+  @media (min-width: 768px) and (max-width: 1240px) {
+    :root { --drawer-w: 284px; --drawer-gap: 16px; }
+    #chartCard { left: 16px; width: 264px; }
+    #hintPill { font-size: 10px; padding: 5px 10px; }
+  }
+  @media (max-width: 920px) { #hintPill { display: none; } }
+  @media (max-width: 767px) {
+    #hudTopLeft { top: 14px; left: 14px; right: 124px; }
+    .brand-sub { font-size: 10px; letter-spacing: 0.06em; }
+    .top-pills { gap: 6px; margin-bottom: 8px; }
+    .back-pill, .yt-pill { padding: 4px 8px; font-size: 9.5px; }
+    .metrics { gap: 10px 14px; margin-top: 9px; }
+    .metric .mv { font-size: 15px; }
+    #chartCard { left: 14px; bottom: 14px; width: calc(100vw - 28px); max-width: 324px; }
+    #historyCanvas { height: 74px; }
+    #drawerToggle { top: 14px; right: 14px; }
+    #drawer { top: 54px; right: 14px; left: 14px; width: auto; max-height: calc(100vh - 68px); }
+    #drawer.collapsed { transform: translateY(-20px); visibility: hidden; }
+    #patchInspector { left: 14px; bottom: 146px; }
+    #startOverlay { bottom: 14px; padding: 14px; width: calc(100vw - 28px); }
+    #extinctOverlay { left: 50%; width: calc(100vw - 28px); max-width: 360px; padding: 14px; }
+    .world-cards { grid-template-columns: 1fr; gap: 6px; }
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body class="pre-start">
+<div id="errBox">WebGL could not initialize in this browser. Please enable hardware acceleration or open on a WebGL-supported device.</div>
+<div id="stageWrap"></div>
+
+<div id="hudTopLeft">
+  <div class="top-pills">
+    <a class="back-pill" href="../">← Nullarium</a>
+    <a class="yt-pill" href="https://youtu.be/3Vciev4uxpA" target="_blank" rel="noopener">▶ Watch Episode 3</a>
+  </div>
+  <div class="brand-row">
+    <img src="../logo.png" alt="Nullarium Logo">
+    <div>
+      <div class="brand-kicker">NULLARIUM <span id="statusBadge" class="status-pill">READY</span></div>
+      <div class="brand-sub">EP. 03 · REPUTATION &amp; GOSSIP</div>
+    </div>
+  </div>
+  <div class="metrics">
+    <div class="metric"><div class="mk">Turn</div><div class="mv" id="mTurn">0</div></div>
+    <div class="metric"><div class="mk">Watchful</div><div class="mv wat" id="mWat">500</div></div>
+    <div class="metric"><div class="mk">Naive</div><div class="mv nai" id="mNai">500</div></div>
+    <div class="metric"><div class="mk">Greedy</div><div class="mv grd" id="mGrd">0</div></div>
+    <div class="metric"><div class="mk">Branded</div><div class="mv brd" id="mBrd">0</div></div>
+    <div class="metric"><div class="mk">Avg Grass</div><div class="mv grs" id="mGrass">100%</div></div>
+  </div>
+</div>
+
+<div id="patchInspector">
+  <div class="pi-top">
+    <span id="piTitle">PATCH B11</span>
+    <button class="pi-close" id="piClose" title="Close (Esc)">✕</button>
+  </div>
+  <div class="pi-grid">
+    <span class="k">Grass</span><span class="v" id="piGrass">50.0 / 50</span>
+    <span class="k">Watchful</span><span class="v wat" id="piWat">0</span>
+    <span class="k">Naive</span><span class="v nai" id="piNai">0</span>
+    <span class="k">Greedy</span><span class="v grd" id="piGrd">0</span>
+    <span class="k">Branded Innocents</span><span class="v brd" id="piBrd">0</span>
+    <span class="k">Avg Greed</span><span class="v" id="piGreed">—</span>
+  </div>
+</div>
+
+<div id="chartCard">
+  <div class="chart-head">
+    <span>Run Telemetry</span>
+    <div class="legend-row">
+      <span><i class="dot-wat"></i>Wat</span>
+      <span><i class="dot-nai"></i>Nai</span>
+      <span><i class="dot-grd"></i>Grd</span>
+      <span><i class="dot-brd"></i>Brd</span>
+    </div>
+  </div>
+  <canvas id="historyCanvas"></canvas>
+</div>
+
+<div id="hintPill" style="display:none">Drag: orbit · Scroll: zoom · Click tile · Space: pause</div>
+
+<div id="startOverlay">
+  <div class="so-head">
+    <span class="so-title">Choose a Reputation Experiment</span>
+    <span class="so-tag" id="soSeedTag">Seed 30 · Turn 0</span>
+  </div>
+  <p class="so-sub">Watchful gold Lums trade favors and spread gossip two tiles per turn — zero police needed. Pick a rule set below and see what survives.</p>
+  <div class="world-cards" id="startWorldCards">
+    <button type="button" class="world-opt active" data-preset="witch_hunt_30">
+      <div class="wo-name">3% Witch Hunt</div>
+      <div class="wo-stat">0/50 survive · Seed 30 dies T4,514</div>
+    </button>
+    <button type="button" class="world-opt" data-preset="clean_gossip">
+      <div class="wo-name">Clean Gossip (0%)</div>
+      <div class="wo-stat">50/50 thrive · 15.3M favors</div>
+    </button>
+    <button type="button" class="world-opt" data-preset="image_scoring">
+      <div class="wo-name">Image Scoring</div>
+      <div class="wo-stat">0% noise · 0/50 (No context)</div>
+    </button>
+  </div>
+  <button type="button" id="btnStartSim">▶ Start Simulation</button>
+</div>
+
+<div id="extinctOverlay" class="hidden" role="dialog" aria-labelledby="extTitle">
+  <div class="ext-head">
+    <div class="ext-title-wrap">
+      <span class="ext-badge">Extinct</span>
+      <span class="ext-title" id="extTitle">Society Collapsed</span>
+    </div>
+    <button type="button" class="ext-close" id="extClose" title="Dismiss (Esc)">✕</button>
+  </div>
+  <p class="ext-sub" id="extSub">False accusations burned out Watchful protectors until greedy mutants stripped the board bare.</p>
+  <div class="ext-stats">
+    <div class="ext-stat"><div class="ek">Peak Watchful</div><div class="ev gold" id="extPeakWat">0</div></div>
+    <div class="ext-stat"><div class="ek">False Accusations</div><div class="ev orange" id="extFalseAcc">0</div></div>
+    <div class="ext-stat"><div class="ek">Wrongful Shuns</div><div class="ev red" id="extWrongShuns">0</div></div>
+    <div class="ext-stat"><div class="ek">Rumors Cleared</div><div class="ev cyan" id="extCleared">0</div></div>
+  </div>
+  <div class="ext-actions">
+    <button type="button" class="ext-btn primary" id="btnExtReplay">↻ Replay Seed</button>
+    <button type="button" class="ext-btn" id="btnExtRnd">🎲 Random Seed</button>
+    <button type="button" class="ext-btn accent" data-preset="fix_ttl4">Fix 1: Forgiveness</button>
+    <button type="button" class="ext-btn cyan" data-preset="fix_verify">Fix 3: Direct Verify</button>
+  </div>
+</div>
+
+<button id="drawerToggle" type="button" aria-expanded="false" aria-controls="drawer">⚙ Controls</button>
+
+<aside id="drawer" class="collapsed">
+  <div class="drawer-scroll">
+    <div class="sec">
+      <div class="sec-title"><span>Playback</span><span id="speedReadout">15 t/s</span></div>
+      <div class="btn-row">
+        <button class="ui-btn primary" id="btnPlay">Play</button>
+        <button class="ui-btn" id="btnStep">Step +1</button>
+        <button class="ui-btn" id="btnReset">Reset</button>
+      </div>
+      <div class="speed-row" id="speedRow">
+        <button class="spd-btn" data-tps="1">1×</button>
+        <button class="spd-btn" data-tps="5">5×</button>
+        <button class="spd-btn active" data-tps="15">15×</button>
+        <button class="spd-btn" data-tps="40">40×</button>
+        <button class="spd-btn" data-tps="120">120×</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title">Experiments &amp; Safeguards</div>
+      <div class="preset-grid" id="presetGrid">
+        <button class="preset-btn active" data-preset="witch_hunt_30">3% Witch Hunt</button>
+        <button class="preset-btn" data-preset="clean_gossip">Clean Gossip</button>
+        <button class="preset-btn" data-preset="city_strangers">City of Strangers</button>
+        <button class="preset-btn" data-preset="image_scoring">Image Scoring</button>
+        <button class="preset-btn" data-preset="slander_5">5% Liars Test</button>
+        <button class="preset-btn fix" data-preset="fix_ttl4">Fix 1: Forgive (4t)</button>
+        <button class="preset-btn fix" data-preset="fix_corrob2">Fix 2: 2 Witnesses</button>
+        <button class="preset-btn fix" data-preset="fix_verify">Fix 3: Direct Verify</button>
+        <button class="preset-btn fix" data-preset="fix_roots">Fix 4: 15% Roots</button>
+      </div>
+      <div id="presetDesc">3% honest observation error under Stern Judging: false accusations trigger a runaway witch hunt (0/50 worlds survive).</div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title">Live Rules (Applies Immediately)</div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="lbl">Judging Rule</span></div>
+        <select class="ui-select" id="selJudging">
+          <option value="stern">Stern Judging (Context-Aware)</option>
+          <option value="image">Image Scoring (1998 · No Context)</option>
+        </select>
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="lbl">Information Mode</span></div>
+        <select class="ui-select" id="selRepMode">
+          <option value="gossip">Gossip (2 Tiles / Turn)</option>
+          <option value="memory">Personal Memory Only</option>
+          <option value="none">None (Ep. 1 Baseline)</option>
+        </select>
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="lbl">Observation Error (obsError)</span><span class="val" id="vObsErr">3.0%</span></div>
+        <input id="sObsErr" type="range" min="0" max="5.0" step="0.5" value="3.0">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="lbl">Deliberate Slander (Greedy Liars)</span><span class="val" id="vSlander">0.0%</span></div>
+        <input id="sSlander" type="range" min="0" max="10.0" step="0.5" value="0.0">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="lbl">Random Movement (moveProb)</span><span class="val" id="vMove">5%</span></div>
+        <input id="sMove" type="range" min="1" max="100" step="1" value="5">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="lbl">Random Scattering (mixing)</span><span class="val" id="vMixing">100%</span></div>
+        <input id="sMixing" type="range" min="0" max="100" step="1" value="100">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="lbl">Safeguard 1 · Forgiveness (TTL)</span></div>
+        <select class="ui-select" id="selTTL">
+          <option value="Infinity">Permanent (∞ turns)</option>
+          <option value="4">4 Turns (98% Survive)</option>
+          <option value="8">8 Turns (24% Survive)</option>
+          <option value="16">16 Turns (Too Slow)</option>
+        </select>
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="lbl">Safeguard 2 · Witnesses Required</span></div>
+        <select class="ui-select" id="selCorrob">
+          <option value="1">1 Witness (Global Gossip)</option>
+          <option value="2">2 Independent Witnesses</option>
+        </select>
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="lbl">Safeguard 3 · Direct Verification</span><span class="val" id="vVerify">0%</span></div>
+        <input id="sVerify" type="range" min="0" max="100" step="5" value="0">
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title">World Setup (Resets Board)</div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="lbl">Random Seed</span></div>
+        <div class="seed-row">
+          <input id="inSeed" type="number" min="1" max="999999" value="30">
+          <button class="ui-btn" id="btnRndSeed">Randomize</button>
+          <button class="ui-btn primary" id="btnApplyReset">Apply</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title">View &amp; Share</div>
+      <div class="toggle-row">
+        <label class="chk"><input type="checkbox" id="chkWaves" checked> Rumor Waves</label>
+        <label class="chk"><input type="checkbox" id="chkHalos" checked> Accused Halos</label>
+        <label class="chk"><input type="checkbox" id="chkArcs" checked> Movement Arcs</label>
+        <label class="chk"><input type="checkbox" id="chkOrbit"> Auto-Orbit</label>
+        <label class="chk"><input type="checkbox" id="chkBloom" checked> Bloom</label>
+      </div>
+      <div class="btn-row">
+        <button class="ui-btn" id="btnResetCam">Reset Camera</button>
+        <button class="ui-btn" id="btnShare">Copy Share URL</button>
+      </div>
+    </div>
+
+    <div class="footer-note">nullarium.dev · Re-running reality in code</div>
+  </div>
+</aside>
+
+<script>
+if (window.innerWidth >= 768) {
+  document.getElementById('drawer').classList.remove('collapsed');
+  document.body.classList.add('drawer-open');
+  document.getElementById('drawerToggle').setAttribute('aria-expanded', 'true');
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { ReputationWorld, REPUTATION_DEFAULTS } from '../reputation-sim.js';
+import { heat } from '../lum-heat.js';
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const fmtInt = (n) => Math.round(n).toLocaleString('en-US');
+
+function hash01(n) {
+  n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);
+  n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+const BASE_EP3 = { ...REPUTATION_DEFAULTS, recordEvents: true };
+
+const PRESETS = {
+  witch_hunt_30: {
+    label: '3% Witch Hunt',
+    desc: '3% honest observation error under Stern Judging: false accusations trigger a runaway witch hunt (0/50 survive; Seed 30 collapses T4,514).',
+    params: { seed: 30, repMode: 'gossip', judgingMode: 'stern', obsError: 0.030, slanderProb: 0, moveProb: 0.05, mixing: 1, memoryTTL: Infinity, corroboration: 1, localDirect: false, directVerify: 0 },
+  },
+  clean_gossip: {
+    label: 'Clean Gossip',
+    desc: 'Zero observation errors under Stern Judging: 50/50 worlds thrive across 20,000 turns (~15.3M favors, zero police needed).',
+    params: { seed: 7, repMode: 'gossip', judgingMode: 'stern', obsError: 0.0, slanderProb: 0, moveProb: 0.05, mixing: 1, memoryTTL: Infinity, corroboration: 1, localDirect: false, directVerify: 0 },
+  },
+  city_strangers: {
+    label: 'City of Strangers',
+    desc: '100% movement every turn — switch Information Mode between Gossip (50/50 survive) and Personal Memory Only (58.4% greed)!',
+    params: { seed: 1, repMode: 'gossip', judgingMode: 'stern', obsError: 0.0, slanderProb: 0, moveProb: 1.0, mixing: 1, memoryTTL: Infinity, corroboration: 1, localDirect: false, directVerify: 0 },
+  },
+  image_scoring: {
+    label: 'Image Scoring',
+    desc: 'Nowak & Sigmund (1998) — zero noise, yet dropping context brands protectors cruel. 0/50 survive (Seed 39 dies T2,390).',
+    params: { seed: 39, repMode: 'gossip', judgingMode: 'image', obsError: 0.0, slanderProb: 0, moveProb: 0.05, mixing: 1, memoryTTL: Infinity, corroboration: 1, localDirect: false, directVerify: 0 },
+  },
+  slander_5: {
+    label: '5% Liars Test',
+    desc: 'Greedy Lums intentionally plant 5% false rumors (0% honest error): 50/50 worlds STILL survive because liars expose themselves!',
+    params: { seed: 30, repMode: 'gossip', judgingMode: 'stern', obsError: 0.0, slanderProb: 0.05, moveProb: 0.05, mixing: 1, memoryTTL: Infinity, corroboration: 1, localDirect: false, directVerify: 0 },
+  },
+  fix_ttl4: {
+    label: 'Fix 1: Forgive (4t)',
+    desc: 'Safeguard 1: Reputation marks expire after 4 turns — faster than starvation! Boosts 3%-error survival from 0/50 to 49/50.',
+    params: { seed: 30, repMode: 'gossip', judgingMode: 'stern', obsError: 0.030, slanderProb: 0, moveProb: 0.05, mixing: 1, memoryTTL: 4, corroboration: 1, localDirect: false, directVerify: 0 },
+  },
+  fix_corrob2: {
+    label: 'Fix 2: 2 Witnesses',
+    desc: 'Safeguard 2: Amber unconfirmed flags stay local; global gossip only unlocks with 2 independent witnesses → 50/50 survive.',
+    params: { seed: 30, repMode: 'gossip', judgingMode: 'stern', obsError: 0.030, slanderProb: 0, moveProb: 0.05, mixing: 1, memoryTTL: Infinity, corroboration: 2, localDirect: true, directVerify: 0 },
+  },
+  fix_verify: {
+    label: 'Fix 3: Direct Verify',
+    desc: 'Safeguard 3: Trusting your own eyes (70%) when watching a modest meal clears distant hearsay rumors → 50/50 survive (lowest greed: 1.99%).',
+    params: { seed: 30, repMode: 'gossip', judgingMode: 'stern', obsError: 0.030, slanderProb: 0, moveProb: 0.05, mixing: 1, memoryTTL: Infinity, corroboration: 1, localDirect: false, directVerify: 0.70 },
+  },
+  fix_roots: {
+    label: 'Fix 4: 15% Roots',
+    desc: 'Safeguard 4: Lower random scattering to 15% so Lums live near familiar neighbors → 50/50 survive with the greenest grass (R = 6.16).',
+    params: { seed: 30, repMode: 'gossip', judgingMode: 'stern', obsError: 0.030, slanderProb: 0, moveProb: 0.05, mixing: 0.15, memoryTTL: Infinity, corroboration: 1, localDirect: false, directVerify: 0 },
+  },
+};
+
+const qs = new URLSearchParams(location.search);
+const presetKey = qs.get('preset');
+const basePreset = (presetKey && PRESETS[presetKey]) ? PRESETS[presetKey].params : PRESETS.witch_hunt_30.params;
+
+const cfg = {
+  ...BASE_EP3,
+  ...basePreset,
+  judgingMode: qs.get('judge') === 'image' ? 'image' : (qs.get('judge') === 'stern' ? 'stern' : basePreset.judgingMode),
+  repMode: ['gossip', 'memory', 'none'].includes(qs.get('rep')) ? qs.get('rep') : basePreset.repMode,
+  obsError: qs.has('err') ? clamp(Number(qs.get('err')), 0, 0.05) : basePreset.obsError,
+  slanderProb: qs.has('slander') ? clamp(Number(qs.get('slander')), 0, 0.10) : basePreset.slanderProb,
+  moveProb: qs.has('move') ? clamp(Number(qs.get('move')), 0.01, 1) : basePreset.moveProb,
+  mixing: qs.has('mix') ? clamp(Number(qs.get('mix')), 0, 1) : basePreset.mixing,
+  memoryTTL: qs.has('ttl') ? (qs.get('ttl') === 'Infinity' ? Infinity : Math.max(1, Number(qs.get('ttl')))) : basePreset.memoryTTL,
+  corroboration: qs.has('corrob') ? (Number(qs.get('corrob')) >= 2 ? 2 : 1) : basePreset.corroboration,
+  localDirect: qs.has('corrob') ? Number(qs.get('corrob')) >= 2 : basePreset.localDirect,
+  directVerify: qs.has('verify') ? clamp(Number(qs.get('verify')), 0, 1) : basePreset.directVerify,
+  seed: qs.has('seed') ? Math.max(1, Math.round(Number(qs.get('seed')))) : basePreset.seed,
+  recordEvents: true,
+};
+
+// ---------- Three.js Setup ----------
+const wrap = document.getElementById('stageWrap');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+} catch {
+  document.getElementById('errBox').style.display = 'grid';
+  throw new Error('WebGL initialization failed');
+}
+renderer.domElement.className = 'webgl';
+wrap.appendChild(renderer.domElement);
+
+const getViewSize = () => ({ w: Math.max(1, window.innerWidth), h: Math.max(1, window.innerHeight), dpr: Math.min(1.5, window.devicePixelRatio || 1) });
+let view = getViewSize();
+renderer.setPixelRatio(view.dpr);
+renderer.setSize(view.w, view.h, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0c131f);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.28;
+
+scene.add(new THREE.HemisphereLight(0xbcd4f2, 0x1d2534, 0.72));
+const keyLight = new THREE.DirectionalLight(0xfff5e4, 1.65);
+keyLight.position.set(10, 18, 12);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.camera.left = -12; keyLight.shadow.camera.right = 12;
+keyLight.shadow.camera.top = 12; keyLight.shadow.camera.bottom = -12;
+keyLight.shadow.camera.near = 2; keyLight.shadow.camera.far = 42;
+keyLight.shadow.bias = -0.0005;
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(0x6eb8ff, 0.75);
+rimLight.position.set(-12, 9, -14);
+scene.add(rimLight);
+
+const camera = new THREE.PerspectiveCamera(36, view.w / view.h, 0.1, 160);
+const DEFAULT_CAM_POS = new THREE.Vector3(13.5, 15.0, 17.0);
+const DEFAULT_CAM_TGT = new THREE.Vector3(0, 0.3, 0);
+camera.position.copy(DEFAULT_CAM_POS);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.copy(DEFAULT_CAM_TGT);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 4;
+controls.maxDistance = 46;
+controls.maxPolarAngle = Math.PI * 0.485;
+controls.autoRotate = false;
+controls.autoRotateSpeed = 0.55;
+controls.update();
+
+const composer = new EffectComposer(renderer);
+composer.setPixelRatio(view.dpr);
+composer.setSize(view.w, view.h);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(Math.max(1, Math.round(view.w * 0.5)), Math.max(1, Math.round(view.h * 0.5))), 0.26, 0.42, 0.86);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+
+// ---------- Tabletop & Coordinate Bezel ----------
+const tableMesh = new THREE.Mesh(new THREE.CylinderGeometry(48, 48, 0.4, 64), new THREE.MeshStandardMaterial({ color: 0x0b0f18, roughness: 0.92, metalness: 0.06 }));
+tableMesh.position.set(0, -0.34, 0);
+tableMesh.receiveShadow = true;
+scene.add(tableMesh);
+
+const gridHelper = new THREE.GridHelper(84, 84, 0x1a2436, 0x121927);
+gridHelper.position.set(0, -0.138, 0);
+scene.add(gridHelper);
+
+const trayBase = new THREE.Mesh(new THREE.BoxGeometry(17.1, 0.22, 17.1), new THREE.MeshStandardMaterial({ color: 0x151d2e, roughness: 0.65, metalness: 0.28 }));
+trayBase.position.y = -0.11;
+trayBase.receiveShadow = true;
+scene.add(trayBase);
+
+const trayWell = new THREE.Mesh(new THREE.PlaneGeometry(16.08, 16.08), new THREE.MeshStandardMaterial({ color: 0x090d14, roughness: 0.95 }));
+trayWell.rotation.x = -Math.PI / 2;
+trayWell.position.y = 0.002;
+trayWell.receiveShadow = true;
+scene.add(trayWell);
+
+function makeRulerTexture(labels, horizontal) {
+  const c = document.createElement('canvas');
+  c.width = horizontal ? 2048 : 128;
+  c.height = horizontal ? 128 : 2048;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#172032';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.strokeStyle = 'rgba(175, 195, 224, 0.30)';
+  ctx.lineWidth = 2;
+  ctx.fillStyle = '#b4c2d8';
+  ctx.font = '600 40px ui-monospace, Consolas, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i < 16; i++) {
+    const t = (i + 0.5) / 16;
+    if (horizontal) {
+      const x = t * c.width;
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 18); ctx.stroke();
+      ctx.fillText(labels[i], x, 70);
+    } else {
+      const y = t * c.height;
+      ctx.beginPath(); ctx.moveTo(c.width, y); ctx.lineTo(c.width - 18, y); ctx.stroke();
+      ctx.fillText(labels[i], 56, y);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 4);
+  return tex;
+}
+
+const COL_LABELS = Array.from({ length: 16 }, (_, i) => String.fromCharCode(65 + i));
+const ROW_LABELS = Array.from({ length: 16 }, (_, i) => String(i + 1).padStart(2, '0'));
+const patchName = (p) => `${COL_LABELS[p % 16]}${ROW_LABELS[Math.floor(p / 16)]}`;
+
+const frontRuler = new THREE.Mesh(new THREE.PlaneGeometry(16.0, 0.52), new THREE.MeshStandardMaterial({ map: makeRulerTexture(COL_LABELS, true), roughness: 0.65 }));
+frontRuler.rotation.x = -Math.PI / 2; frontRuler.position.set(0, 0.005, 8.3); scene.add(frontRuler);
+const leftRuler = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 16.0), new THREE.MeshStandardMaterial({ map: makeRulerTexture(ROW_LABELS, false), roughness: 0.65 }));
+leftRuler.rotation.x = -Math.PI / 2; leftRuler.position.set(-8.3, 0.005, 0); scene.add(leftRuler);
+
+// ---------- 256 Sunlit Grass Tiles & Reticle ----------
+const PATCH_COUNT = 256;
+const patchX = (p) => (p % 16) - 7.5;
+const patchZ = (p) => Math.floor(p / 16) - 7.5;
+const resourceToHeight = (f) => 0.08 + 0.88 * Math.pow(clamp(f, 0, 1), 0.88);
+
+const tileGeo = new RoundedBoxGeometry(0.90, 1.0, 0.90, 3, 0.065);
+tileGeo.translate(0, 0.5, 0);
+const tileMesh = new THREE.InstancedMesh(tileGeo, new THREE.MeshStandardMaterial({ roughness: 0.60, metalness: 0.05 }), PATCH_COUNT);
+tileMesh.castShadow = true;
+tileMesh.receiveShadow = true;
+scene.add(tileMesh);
+
+const TILE_BARE = new THREE.Color().setRGB(0.28, 0.21, 0.17, THREE.SRGBColorSpace);
+const TILE_MID  = new THREE.Color().setRGB(0.22, 0.50, 0.28, THREE.SRGBColorSpace);
+const TILE_FULL = new THREE.Color().setRGB(0.25, 0.73, 0.38, THREE.SRGBColorSpace);
+const tileHVis = new Float32Array(PATCH_COUNT).fill(0.96);
+const _tileMat4 = new THREE.Matrix4();
+const _tileCol = new THREE.Color();
+
+function updateTiles(R, dt, snapImmediate = false) {
+  const rate = snapImmediate ? 1 : 1 - Math.exp(-dt * 12);
+  for (let i = 0; i < PATCH_COUNT; i++) {
+    const f = clamp(R[i] / world.p.K, 0, 1);
+    tileHVis[i] += (resourceToHeight(f) - tileHVis[i]) * rate;
+    _tileMat4.makeScale(1, tileHVis[i], 1);
+    _tileMat4.setPosition(patchX(i), 0, patchZ(i));
+    tileMesh.setMatrixAt(i, _tileMat4);
+    if (f < 0.45) _tileCol.copy(TILE_BARE).lerp(TILE_MID, f / 0.45);
+    else _tileCol.copy(TILE_MID).lerp(TILE_FULL, (f - 0.45) / 0.55);
+    tileMesh.setColorAt(i, _tileCol);
+  }
+  tileMesh.instanceMatrix.needsUpdate = true;
+  if (tileMesh.instanceColor) tileMesh.instanceColor.needsUpdate = true;
+}
+
+const reticleMat = new THREE.ShaderMaterial({
+  uniforms: { uColor: { value: new THREE.Color(0xf7c948) }, uOpacity: { value: 0 } },
+  vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform vec3 uColor; uniform float uOpacity; varying vec2 vUv;
+    float sdRoundBox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+    void main() {
+      vec2 p = vUv - 0.5; float d = sdRoundBox(p, vec2(0.455), 0.068); float ring = abs(d) - 0.015;
+      float fw = max(fwidth(ring), 0.002); float alpha = (1.0 - smoothstep(-fw, fw, ring)) * uOpacity;
+      if (alpha < 0.004) discard; gl_FragColor = vec4(uColor * 1.25, alpha);
+    }`,
+  transparent: true, depthWrite: false,
+});
+const reticleMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.96), reticleMat);
+reticleMesh.rotation.x = -Math.PI / 2;
+reticleMesh.visible = false;
+scene.add(reticleMesh);
+
+// ---------- CrowdLums (Watchful Gold, Naive Silver, Greedy Crimson + Floating Halos) ----------
+const MAX_CROWD = 3200;
+const LOW_SPHERE = new THREE.SphereGeometry(1, 14, 10);
+const crowdBodyGeo = new THREE.SphereGeometry(1, 16, 12);
+crowdBodyGeo.scale(1, 0.9, 1);
+const CRYSTAL_GEO = new THREE.OctahedronGeometry(1, 0);
+const HALO_GEO = new THREE.TorusGeometry(0.68, 0.088, 10, 24);
+HALO_GEO.rotateX(Math.PI / 2);
+
+const crowdBody    = new THREE.InstancedMesh(crowdBodyGeo, new THREE.MeshStandardMaterial({ roughness: 0.24, metalness: 0.04, transparent: true, opacity: 0.93 }), MAX_CROWD);
+const crowdCore    = new THREE.InstancedMesh(LOW_SPHERE, new THREE.MeshBasicMaterial({ toneMapped: false }), MAX_CROWD);
+const crowdLure    = new THREE.InstancedMesh(LOW_SPHERE, new THREE.MeshBasicMaterial({ toneMapped: false }), MAX_CROWD);
+const crowdCrystal = new THREE.InstancedMesh(CRYSTAL_GEO, new THREE.MeshBasicMaterial({ toneMapped: false }), MAX_CROWD);
+const crowdHalo    = new THREE.InstancedMesh(HALO_GEO, new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, opacity: 0.92 }), MAX_CROWD);
+const crowdSclera  = new THREE.InstancedMesh(LOW_SPHERE, new THREE.MeshBasicMaterial({ color: 0xf7f5ef }), MAX_CROWD);
+const crowdPupil   = new THREE.InstancedMesh(LOW_SPHERE, new THREE.MeshBasicMaterial({ color: 0x090a10 }), MAX_CROWD);
+
+for (const m of [crowdBody, crowdCore, crowdLure, crowdCrystal, crowdHalo, crowdSclera, crowdPupil]) {
+  m.count = 0;
+  m.frustumCulled = false;
+  scene.add(m);
+}
+// Initialize instanceColor attributes on colored meshes cleanly
+for (const m of [crowdBody, crowdCore, crowdLure, crowdCrystal, crowdHalo]) {
+  m.setColorAt(0, new THREE.Color(1, 1, 1));
+  if (m.instanceColor) m.instanceColor.needsUpdate = true;
+}
+
+const crowdVis = new Map();
+const _liveIds = new Set();
+const _m4 = new THREE.Matrix4();
+const _qY = new THREE.Quaternion();
+const _qCrys = new THREE.Quaternion();
+const _eulerTmp = new THREE.Euler();
+const _vPos = new THREE.Vector3();
+const _vScl = new THREE.Vector3();
+const _cTmp = new THREE.Color();
+const _cCore = new THREE.Color();
+const _cLure = new THREE.Color();
+const _cCrys = new THREE.Color();
+const _cHalo = new THREE.Color();
+const _cWhite = new THREE.Color(1, 1, 1);
+const _up = new THREE.Vector3(0, 1, 0);
+
+const COL_WAT_BODY = new THREE.Color().setRGB(0.969, 0.788, 0.282, THREE.SRGBColorSpace);
+const COL_WAT_CORE = new THREE.Color().setRGB(1.000, 0.902, 0.540, THREE.SRGBColorSpace);
+const COL_WAT_CRYS = new THREE.Color().setRGB(1.000, 0.945, 0.640, THREE.SRGBColorSpace);
+const COL_NAI_BODY = new THREE.Color().setRGB(0.788, 0.839, 0.918, THREE.SRGBColorSpace);
+const COL_NAI_LURE = new THREE.Color().setRGB(0.930, 0.960, 1.000, THREE.SRGBColorSpace);
+const COL_GRD_BODY = new THREE.Color().setRGB(1.000, 0.251, 0.251, THREE.SRGBColorSpace);
+const COL_BAD_HALO = new THREE.Color(0xff3b3b);
+const COL_AMB_HALO = new THREE.Color(0xffa520);
+
+let showHalos = true;
+let showWaves = true;
+let showArcs = true;
+
+function updateCrowd(creatures, t, dt, snapImmediate = false) {
+  const yaw = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+  _qY.setFromAxisAngle(_up, yaw);
+  const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+  _liveIds.clear();
+  const damp = snapImmediate ? 1 : 1 - Math.exp(-dt * 16);
+  const thr = world.p.greedThreshold;
+  const ttl = world.p.memoryTTL;
+  const unconfirmedAmber = world.p.corroboration >= 2;
+  let bi = 0, li = 0, ci = 0, hi = 0;
+
+  for (const c of creatures) {
+    if (bi >= MAX_CROWD) break;
+    _liveIds.add(c.id);
+    const ox = (hash01(c.id * 2 + 1) - 0.5) * 0.54;
+    const oz = (hash01(c.id * 2 + 2) - 0.5) * 0.54;
+    const tx = patchX(c.patch) + ox;
+    const tz = patchZ(c.patch) + oz;
+    const ty = tileHVis[c.patch] + 0.14;
+
+    let v = crowdVis.get(c.id);
+    if (!v || snapImmediate) {
+      v = (c.from !== undefined && c.from !== c.patch && !snapImmediate)
+        ? { x: patchX(c.from) + ox * 0.3, y: tileHVis[c.from] + 0.18, z: patchZ(c.from) + oz * 0.3, bornAt: t }
+        : { x: tx, y: ty, z: tz, bornAt: t - 1 };
+      crowdVis.set(c.id, v);
+    }
+    v.x += (tx - v.x) * damp;
+    v.z += (tz - v.z) * damp;
+    v.y += (ty - v.y) * damp;
+
+    const bob = Math.sin(t * 4.2 + c.id * 1.3) * 0.013;
+    const age = t - v.bornAt;
+    const popIn = age < 0.22 ? 0.25 + 0.75 * Math.max(0, age / 0.22) : 1.0;
+    const r = 0.125 * popIn;
+    const px = v.x, py = v.y + bob, pz = v.z;
+    const eNorm = clamp(c.energy / world.p.birthEnergy, 0.15, 1.0);
+
+    const isGreedy = c.greed > thr;
+    const isWat = !isGreedy && c.watchful;
+    const isBadNow = c.bad && (world.tick - c.badTick <= ttl);
+
+    if (isWat) {
+      _cTmp.copy(COL_WAT_BODY);
+      _cCore.copy(COL_WAT_CORE).multiplyScalar(0.85 + 0.85 * eNorm);
+      _cCrys.copy(COL_WAT_CRYS).multiplyScalar(1.30);
+    } else if (!isGreedy) {
+      _cTmp.copy(COL_NAI_BODY);
+      _cCore.copy(_cTmp).lerp(_cWhite, 0.55).multiplyScalar(0.70 + 0.75 * eNorm);
+      _cLure.copy(COL_NAI_LURE).multiplyScalar(1.10);
+    } else {
+      _cTmp.copy(COL_GRD_BODY);
+      _cCore.copy(_cTmp).lerp(_cWhite, 0.45).multiplyScalar(0.8 + 0.9 * eNorm);
+      _cLure.copy(_cTmp).lerp(_cWhite, 0.65).multiplyScalar(1.25);
+    }
+
+    _vPos.set(px, py, pz); _vScl.set(r, r, r); _m4.compose(_vPos, _qY, _vScl);
+    crowdBody.setMatrixAt(bi, _m4);
+    crowdBody.setColorAt(bi, _cTmp);
+
+    _vPos.set(px, py - r * 0.24, pz); _vScl.setScalar(r * (0.38 + 0.15 * eNorm)); _m4.compose(_vPos, _qY, _vScl);
+    crowdCore.setMatrixAt(bi, _m4);
+    crowdCore.setColorAt(bi, _cCore);
+
+    if (isWat) {
+      _vPos.set(px + sinY * r * 0.26, py + r * 1.22, pz + cosY * r * 0.26);
+      _eulerTmp.set(0, t * 1.8 + c.id, 0);
+      _qCrys.setFromEuler(_eulerTmp);
+      _vScl.set(r * 0.26, r * 0.36, r * 0.26);
+      _m4.compose(_vPos, _qCrys, _vScl);
+      crowdCrystal.setMatrixAt(ci, _m4);
+      crowdCrystal.setColorAt(ci, _cCrys);
+      ci++;
+    } else {
+      _vPos.set(px + sinY * r * 0.26, py + r * 1.18, pz + cosY * r * 0.26);
+      _vScl.setScalar(r * 0.16);
+      _m4.compose(_vPos, _qY, _vScl);
+      crowdLure.setMatrixAt(li, _m4);
+      crowdLure.setColorAt(li, _cLure);
+      li++;
+    }
+
+    if (showHalos && isBadNow && hi < MAX_CROWD) {
+      const hr = r * (0.98 + 0.06 * Math.sin(t * 7.5 + c.id));
+      _vPos.set(px, py + r * 1.18 + 0.008 * Math.sin(t * 6.0 + c.id), pz);
+      _vScl.set(hr, hr, hr);
+      _m4.compose(_vPos, _qY, _vScl);
+      crowdHalo.setMatrixAt(hi, _m4);
+      _cHalo.copy(unconfirmedAmber && c.badCount === 1 ? COL_AMB_HALO : COL_BAD_HALO).multiplyScalar(1.35);
+      crowdHalo.setColorAt(hi, _cHalo);
+      hi++;
+    }
+
+    _vPos.set(px + sinY * r * 0.72, py + r * 0.33, pz + cosY * r * 0.72);
+    _vScl.set(r * 0.34, r * 0.34, r * 0.12);
+    _m4.compose(_vPos, _qY, _vScl);
+    crowdSclera.setMatrixAt(bi, _m4);
+
+    _vPos.set(px + sinY * r * 0.81, py + r * 0.33, pz + cosY * r * 0.81);
+    _vScl.set(r * 0.165, r * 0.165, r * 0.07);
+    _m4.compose(_vPos, _qY, _vScl);
+    crowdPupil.setMatrixAt(bi, _m4);
+
+    bi++;
+  }
+
+  for (const id of crowdVis.keys()) if (!_liveIds.has(id)) crowdVis.delete(id);
+
+  crowdBody.count = bi; crowdCore.count = bi; crowdSclera.count = bi; crowdPupil.count = bi;
+  crowdLure.count = li; crowdCrystal.count = ci; crowdHalo.count = hi;
+  for (const m of [crowdBody, crowdCore, crowdLure, crowdCrystal, crowdHalo, crowdSclera, crowdPupil]) {
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  }
+}
+
+// ---------- Spatial Chebyshev Rumor Waves + Movement Arcs ----------
+const MAX_RINGS = 28;
+const ringGeo = new THREE.PlaneGeometry(2, 2);
+ringGeo.rotateX(-Math.PI / 2);
+const ringMat = new THREE.ShaderMaterial({
+  uniforms: {},
+  vertexShader: `varying vec2 vUv; varying vec3 vCol;
+    void main() {
+      vUv = uv;
+      #ifdef USE_INSTANCING_COLOR
+        vCol = instanceColor;
+      #else
+        vCol = vec3(1.0, 0.45, 0.25);
+      #endif
+      gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: `varying vec2 vUv; varying vec3 vCol;
+    void main() {
+      vec2 p = abs(vUv - 0.5) * 2.0;
+      float d = max(p.x, p.y); // Chebyshev square gossip ripple
+      if (d > 1.0) discard;
+      float band = exp(-pow((d - 0.86) / 0.08, 2.0));
+      float glow = band * smoothstep(1.0, 0.88, d);
+      if (glow < 0.01) discard;
+      gl_FragColor = vec4(vCol * 1.45, glow * 0.85);
+    }`,
+  transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+});
+const shockRingMesh = new THREE.InstancedMesh(ringGeo, ringMat, MAX_RINGS);
+shockRingMesh.frustumCulled = false;
+shockRingMesh.setColorAt(0, new THREE.Color(0xff6040));
+if (shockRingMesh.instanceColor) shockRingMesh.instanceColor.needsUpdate = true;
+scene.add(shockRingMesh);
+
+const ringPool = Array.from({ length: MAX_RINGS }, () => ({ active: false, t0: 0, dur: 0.85, x: 0, y: 0, z: 0, startR: 0.25, maxR: 2.3, col: new THREE.Color(0xff6040) }));
+let ringCursor = 0;
+
+function spawnRing(patch, t, colorHex, maxR = 2.3) {
+  const s = ringPool[ringCursor++ % MAX_RINGS];
+  s.active = true; s.t0 = t; s.dur = 0.85;
+  s.x = patchX(patch); s.z = patchZ(patch); s.y = tileHVis[patch] + 0.04;
+  s.startR = 0.25; s.maxR = maxR; s.col.setHex(colorHex);
+}
+
+function updateRings(t, enabled) {
+  let ri = 0;
+  for (const r of ringPool) {
+    if (!r.active) continue;
+    const u = (t - r.t0) / r.dur;
+    if (!enabled || u < 0 || u >= 1) { r.active = false; continue; }
+    const rad = lerp(r.startR, r.maxR, Math.pow(u, 0.58));
+    _vPos.set(r.x, r.y, r.z); _vScl.set(rad, 1, rad); _m4.compose(_vPos, _qY.identity(), _vScl);
+    shockRingMesh.setMatrixAt(ri, _m4);
+    _cTmp.copy(r.col).multiplyScalar((1 - u) * (1 - u));
+    shockRingMesh.setColorAt(ri, _cTmp);
+    ri++;
+  }
+  shockRingMesh.count = ri;
+  shockRingMesh.instanceMatrix.needsUpdate = true;
+  if (shockRingMesh.instanceColor) shockRingMesh.instanceColor.needsUpdate = true;
+}
+
+const MAX_ARCS = 36, ARC_PTS = 20;
+const arcPool = [];
+for (let i = 0; i < MAX_ARCS; i++) {
+  const geo = new LineGeometry();
+  geo.setPositions(new Float32Array(ARC_PTS * 3));
+  const mat = new LineMaterial({ color: 0xffe082, linewidth: 2.0, transparent: true, opacity: 0, worldUnits: false, resolution: new THREE.Vector2(view.w, view.h) });
+  const line = new Line2(geo, mat);
+  line.visible = false; line.frustumCulled = false;
+  scene.add(line);
+  arcPool.push({ line, mat, geo, pts: new Float32Array(ARC_PTS * 3), active: false, t0: 0 });
+}
+let arcCursor = 0;
+function spawnArc(fromPatch, toPatch, t, colorHex) {
+  const slot = arcPool[arcCursor++ % MAX_ARCS];
+  slot.active = true; slot.t0 = t; slot.mat.color.setHex(colorHex);
+  const x0 = patchX(fromPatch), y0 = tileHVis[fromPatch] + 0.16, z0 = patchZ(fromPatch);
+  const x1 = patchX(toPatch),   y1 = tileHVis[toPatch] + 0.16,   z1 = patchZ(toPatch);
+  const h = Math.min(3.8, 0.35 + Math.hypot(x1 - x0, z1 - z0) * 0.24);
+  for (let i = 0; i < ARC_PTS; i++) {
+    const u = i / (ARC_PTS - 1);
+    slot.pts[i * 3] = lerp(x0, x1, u);
+    slot.pts[i * 3 + 1] = lerp(y0, y1, u) + Math.sin(u * Math.PI) * h;
+    slot.pts[i * 3 + 2] = lerp(z0, z1, u);
+  }
+  slot.geo.setPositions(slot.pts);
+  slot.line.visible = true;
+}
+function updateArcs(t, enabled) {
+  for (const a of arcPool) {
+    if (!a.active) continue;
+    const u = (t - a.t0) / 0.50;
+    if (!enabled || u < 0 || u >= 1) { a.active = false; a.line.visible = false; continue; }
+    a.mat.opacity = 0.65 * (1 - u);
+  }
+}
+
+// ---------- Simulation State & Telemetry ----------
+let world;
+let history = [];
+let running = false;
+let tps = 15;
+let selectedPatch = null;
+let simTime = 0;
+let tickAccum = 0;
+let peakWat = 0;
+let extinctShown = false;
+
+const elTurn = document.getElementById('mTurn');
+const elWat  = document.getElementById('mWat');
+const elNai  = document.getElementById('mNai');
+const elGrd  = document.getElementById('mGrd');
+const elBrd  = document.getElementById('mBrd');
+const elGrass = document.getElementById('mGrass');
+const elBadge = document.getElementById('statusBadge');
+const elSeedTag = document.getElementById('soSeedTag');
+const extinctOverlay = document.getElementById('extinctOverlay');
+
+function hideExtinctOverlay() { extinctOverlay.classList.add('hidden'); }
+function showExtinctOverlay() {
+  if (extinctShown || !world || world.creatures.length > 0) return;
+  extinctShown = true;
+  const st = world.stats();
+  document.getElementById('extTitle').textContent = `Extinct at Turn ${fmtInt(st.tick)} · Seed ${cfg.seed}`;
+  document.getElementById('extPeakWat').textContent = fmtInt(peakWat);
+  document.getElementById('extFalseAcc').textContent = fmtInt(st.totalFalseAccusations + st.totalImageAccusations);
+  document.getElementById('extWrongShuns').textContent = fmtInt(st.wrongfulOstracisms);
+  document.getElementById('extCleared').textContent = fmtInt(st.totalExonerations);
+  extinctOverlay.classList.remove('hidden');
+}
+
+let historyMaxPop = 650;
+let _lastChartMs = 0;
+
+function recordHistory() {
+  const st = world.stats();
+  if (st.watchful > peakWat) peakWat = st.watchful;
+  historyMaxPop = Math.max(historyMaxPop, st.watchful, st.naive, st.greedy, st.badModestCount);
+  history.push({ tick: st.tick, wat: st.watchful, nai: st.naive, grd: st.greedy, brd: st.badModestCount });
+}
+
+function initWorld() {
+  world = new ReputationWorld({ ...cfg, recordEvents: true });
+  history = [];
+  historyMaxPop = 650;
+  _lastChartMs = 0;
+  peakWat = 0;
+  extinctShown = false;
+  hideExtinctOverlay();
+  crowdVis.clear();
+  for (const r of ringPool) r.active = false;
+  for (const a of arcPool) { a.active = false; a.line.visible = false; }
+  shockRingMesh.count = 0;
+  tickAccum = 0;
+  elSeedTag.textContent = `Seed ${cfg.seed} · Turn 0`;
+  recordHistory();
+  updateTiles(world.R, 1, true);
+  updateCrowd(world.creatures, simTime, 1, true);
+  updateHudAndChart(true);
+}
+
+function stepWorldOnce(emitVfx = true) {
+  if (!world || world.creatures.length === 0) return;
+  world.step();
+  recordHistory();
+  if (!emitVfx) return;
+
+  if (showWaves && world.lastEvents.length > 0) {
+    let rc = 0;
+    for (let i = 0; i < world.lastEvents.length && rc < 4; i++) {
+      const ev = world.lastEvents[i];
+      if (ev.type === 'accuse') {
+        const localOnly = world.p.corroboration >= 2 && ev.badCount === 1;
+        spawnRing(ev.patch, simTime, ev.isTrue ? 0xff7842 : (localOnly ? 0xffa520 : 0xff3b3b), localOnly ? 1.0 : 2.3);
+        rc++;
+      }
+    }
+  }
+  if (showArcs) {
+    let ac = 0;
+    for (let i = 0; i < world.creatures.length && ac < 6; i++) {
+      const c = world.creatures[i];
+      if (c.from !== undefined && c.from !== c.patch) {
+        const col = c.greed > world.p.greedThreshold ? 0xff5a5f : c.watchful ? 0xf7c948 : 0xc9d6ea;
+        spawnArc(c.from, c.patch, simTime, col);
+        ac++;
+      }
+    }
+  }
+}
+
+const histCanvas = document.getElementById('historyCanvas');
+const histCtx = histCanvas.getContext('2d');
+
+function drawChartLine(ctx, list, getVal, maxVal, color, padL, padT, pw, ph, step, denom, dashed = false) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.7;
+  if (dashed) ctx.setLineDash([4, 3]);
+  ctx.beginPath();
+  for (let i = 0; i < list.length; i += step) {
+    const x = padL + (i / denom) * pw;
+    const y = padT + ph * (1 - clamp(getVal(list[i]) / maxVal, 0, 1));
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  const last = list[list.length - 1];
+  ctx.lineTo(padL + pw, padT + ph * (1 - clamp(getVal(last) / maxVal, 0, 1)));
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawChart() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const cw = histCanvas.clientWidth || 294;
+  const ch = histCanvas.clientHeight || 94;
+  if (histCanvas.width !== Math.round(cw * dpr) || histCanvas.height !== Math.round(ch * dpr)) {
+    histCanvas.width = Math.round(cw * dpr);
+    histCanvas.height = Math.round(ch * dpr);
+  }
+  const ctx = histCtx;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cw, ch);
+
+  const padL = 6, padR = 6, padT = 8, padB = 14;
+  const pw = cw - padL - padR, ph = ch - padT - padB;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 2; i++) {
+    const y = padT + (ph * i) / 2;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(cw - padR, y); ctx.stroke();
+  }
+  if (history.length < 2) {
+    ctx.fillStyle = '#667085'; ctx.font = '500 10px ui-monospace, Consolas, monospace';
+    ctx.fillText('Waiting for turns...', padL, padT + ph * 0.5);
+    return;
+  }
+  const step = Math.max(1, Math.floor(history.length / 360));
+  const denom = Math.max(1, history.length - 1);
+  drawChartLine(ctx, history, p => p.grd, historyMaxPop, '#ff5a5f', padL, padT, pw, ph, step, denom);
+  drawChartLine(ctx, history, p => p.nai, historyMaxPop, '#c9d6ea', padL, padT, pw, ph, step, denom);
+  drawChartLine(ctx, history, p => p.wat, historyMaxPop, '#f7c948', padL, padT, pw, ph, step, denom);
+  drawChartLine(ctx, history, p => p.brd, historyMaxPop, '#ff9838', padL, padT, pw, ph, step, denom, true);
+
+  const last = history[history.length - 1];
+  ctx.fillStyle = '#98a2b3'; ctx.font = '500 9.5px ui-monospace, Consolas, monospace';
+  ctx.fillText('0', padL, ch - 2);
+  const rl = `t=${fmtInt(last.tick)}`;
+  ctx.fillText(rl, cw - padR - ctx.measureText(rl).width, ch - 2);
+}
+
+const piBox = document.getElementById('patchInspector');
+function updateInspector() {
+  if (selectedPatch === null) {
+    piBox.style.display = 'none';
+    reticleMesh.visible = false;
+    return;
+  }
+  piBox.style.display = 'block';
+  reticleMesh.visible = true;
+  reticleMat.uniforms.uOpacity.value = 0.95;
+  reticleMesh.position.set(patchX(selectedPatch), tileHVis[selectedPatch] + 0.015, patchZ(selectedPatch));
+  document.getElementById('piTitle').textContent = `PATCH ${patchName(selectedPatch)}`;
+  document.getElementById('piGrass').textContent = `${world.R[selectedPatch].toFixed(1)} / ${world.p.K}`;
+
+  const thr = world.p.greedThreshold, ttl = world.p.memoryTTL;
+  let n = 0, gSum = 0, wat = 0, nai = 0, grd = 0, brd = 0;
+  for (const c of world.creatures) {
+    if (c.patch !== selectedPatch) continue;
+    n++; gSum += c.greed;
+    const isBad = c.bad && (world.tick - c.badTick <= ttl);
+    if (c.greed > thr) grd++;
+    else {
+      if (c.watchful) wat++; else nai++;
+      if (isBad) brd++;
+    }
+  }
+  document.getElementById('piWat').textContent = String(wat);
+  document.getElementById('piNai').textContent = String(nai);
+  document.getElementById('piGrd').textContent = String(grd);
+  document.getElementById('piBrd').textContent = String(brd);
+  document.getElementById('piGreed').textContent = n > 0 ? `${((gSum / n) * 100).toFixed(1)}%` : '—';
+}
+
+function updateHudAndChart(forceChart = false) {
+  const st = world.stats();
+  elTurn.textContent  = fmtInt(st.tick);
+  elWat.textContent   = fmtInt(st.watchful);
+  elNai.textContent   = fmtInt(st.naive);
+  elGrd.textContent   = fmtInt(st.greedy);
+  elBrd.textContent   = fmtInt(st.badModestCount);
+  elGrass.textContent = `${Math.round((st.meanResource / world.p.K) * 100)}%`;
+
+  if (st.tick === 0 && !running && document.body.classList.contains('pre-start')) {
+    elBadge.textContent = 'READY'; elBadge.className = 'status-pill';
+  } else if (st.population === 0) {
+    elBadge.textContent = 'EXTINCT'; elBadge.className = 'status-pill extinct';
+  } else if (st.population < 80 || st.watchful === 0) {
+    elBadge.textContent = st.watchful === 0 ? 'NO WATCHFUL' : 'CRITICAL'; elBadge.className = 'status-pill critical';
+  } else if (st.badModestCount > 35) {
+    elBadge.textContent = 'WITCH HUNT'; elBadge.className = 'status-pill witch';
+  } else {
+    elBadge.textContent = 'THRIVING'; elBadge.className = 'status-pill thriving';
+  }
+
+  const nowMs = performance.now();
+  if (forceChart || !running || nowMs - _lastChartMs >= 65) {
+    _lastChartMs = nowMs;
+    drawChart();
+  }
+  updateInspector();
+}
+
+// ---------- Raycaster & UI Controls ----------
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let downX = 0, downY = 0;
+renderer.domElement.addEventListener('pointerdown', (e) => { downX = e.clientX; downY = e.clientY; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (Math.hypot(e.clientX - downX, e.clientY - downY) >= 6) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObject(tileMesh, false);
+  selectedPatch = (hits.length > 0 && hits[0].instanceId !== undefined) ? hits[0].instanceId : null;
+  updateInspector();
+});
+document.getElementById('piClose').addEventListener('click', () => { selectedPatch = null; updateInspector(); });
+
+const drawer = document.getElementById('drawer');
+const drawerToggle = document.getElementById('drawerToggle');
+const desktopMq = window.matchMedia('(min-width: 768px)');
+function syncDrawerState() {
+  const open = !drawer.classList.contains('collapsed');
+  document.body.classList.toggle('drawer-open', open && desktopMq.matches);
+  drawerToggle.setAttribute('aria-expanded', String(open));
+}
+if (!desktopMq.matches) drawer.classList.add('collapsed');
+syncDrawerState();
+drawerToggle.addEventListener('click', () => { drawer.classList.toggle('collapsed'); syncDrawerState(); });
+desktopMq.addEventListener('change', (e) => { if (!e.matches) drawer.classList.add('collapsed'); syncDrawerState(); });
+
+const startOverlay = document.getElementById('startOverlay');
+const hintPill = document.getElementById('hintPill');
+const dismissStartOverlay = () => {
+  startOverlay.classList.add('hidden');
+  document.body.classList.remove('pre-start');
+  hintPill.style.display = '';
+};
+
+const btnPlay = document.getElementById('btnPlay');
+const syncPlayBtn = () => {
+  btnPlay.textContent = running ? 'Pause' : 'Play';
+  btnPlay.classList.toggle('primary', running);
+};
+
+const selJudging = document.getElementById('selJudging');
+const selRepMode = document.getElementById('selRepMode');
+const sObsErr = document.getElementById('sObsErr');
+const sSlander = document.getElementById('sSlander');
+const sMove = document.getElementById('sMove');
+const sMixing = document.getElementById('sMixing');
+const selTTL = document.getElementById('selTTL');
+const selCorrob = document.getElementById('selCorrob');
+const sVerify = document.getElementById('sVerify');
+const inSeed = document.getElementById('inSeed');
+const presetDesc = document.getElementById('presetDesc');
+
+function syncControlsFromCfg() {
+  selJudging.value = cfg.judgingMode;
+  selRepMode.value = cfg.repMode;
+  sObsErr.value = (cfg.obsError * 100).toFixed(1);
+  document.getElementById('vObsErr').textContent = `${(cfg.obsError * 100).toFixed(1)}%`;
+  sSlander.value = (cfg.slanderProb * 100).toFixed(1);
+  document.getElementById('vSlander').textContent = `${(cfg.slanderProb * 100).toFixed(1)}%`;
+  sMove.value = String(Math.round(cfg.moveProb * 100));
+  document.getElementById('vMove').textContent = `${Math.round(cfg.moveProb * 100)}%`;
+  sMixing.value = String(Math.round(cfg.mixing * 100));
+  document.getElementById('vMixing').textContent = `${Math.round(cfg.mixing * 100)}%`;
+  selTTL.value = cfg.memoryTTL === Infinity ? 'Infinity' : String(cfg.memoryTTL);
+  selCorrob.value = String(cfg.corroboration >= 2 ? 2 : 1);
+  sVerify.value = String(Math.round(cfg.directVerify * 100));
+  document.getElementById('vVerify').textContent = `${Math.round(cfg.directVerify * 100)}%`;
+  inSeed.value = String(cfg.seed);
+}
+
+function clearPresetHighlight() {
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  presetDesc.textContent = 'Custom rules active.';
+}
+
+function applyPresetKey(key, shouldRun) {
+  const p = PRESETS[key];
+  if (!p) return;
+  Object.assign(cfg, BASE_EP3, p.params);
+  syncControlsFromCfg();
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.toggle('active', b.dataset.preset === key));
+  document.querySelectorAll('.world-opt').forEach(b => b.classList.toggle('active', b.dataset.preset === key));
+  presetDesc.textContent = p.desc;
+  running = shouldRun;
+  initWorld();
+  syncPlayBtn();
+}
+
+document.getElementById('startWorldCards').addEventListener('click', (e) => {
+  const card = e.target.closest('.world-opt');
+  if (card) applyPresetKey(card.dataset.preset, false);
+});
+document.getElementById('btnStartSim').addEventListener('click', () => { dismissStartOverlay(); running = true; syncPlayBtn(); updateHudAndChart(); });
+btnPlay.addEventListener('click', () => {
+  dismissStartOverlay();
+  if (!running && world.creatures.length === 0) initWorld();
+  running = !running; syncPlayBtn(); updateHudAndChart();
+});
+document.getElementById('btnStep').addEventListener('click', () => {
+  dismissStartOverlay(); running = false; syncPlayBtn(); stepWorldOnce(); updateHudAndChart();
+  if (world.creatures.length === 0) showExtinctOverlay();
+});
+document.getElementById('btnReset').addEventListener('click', () => { running = true; dismissStartOverlay(); initWorld(); syncPlayBtn(); });
+document.getElementById('extClose').addEventListener('click', hideExtinctOverlay);
+document.getElementById('btnExtReplay').addEventListener('click', () => { dismissStartOverlay(); running = true; initWorld(); syncPlayBtn(); });
+document.getElementById('btnExtRnd').addEventListener('click', () => {
+  dismissStartOverlay(); cfg.seed = Math.floor(Math.random() * 9999) + 1; inSeed.value = String(cfg.seed); running = true; initWorld(); syncPlayBtn();
+});
+extinctOverlay.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-preset]');
+  if (btn) { dismissStartOverlay(); applyPresetKey(btn.dataset.preset, true); }
+});
+document.getElementById('speedRow').addEventListener('click', (e) => {
+  const btn = e.target.closest('.spd-btn');
+  if (!btn) return;
+  tps = Number(btn.dataset.tps);
+  document.getElementById('speedReadout').textContent = `${tps} t/s`;
+  document.querySelectorAll('.spd-btn').forEach(b => b.classList.toggle('active', b === btn));
+});
+
+document.getElementById('presetGrid').addEventListener('click', (e) => {
+  const btn = e.target.closest('.preset-btn');
+  if (btn) { dismissStartOverlay(); applyPresetKey(btn.dataset.preset, true); }
+});
+
+selJudging.addEventListener('change', () => { cfg.judgingMode = selJudging.value; world.p.judgingMode = cfg.judgingMode; clearPresetHighlight(); });
+selRepMode.addEventListener('change', () => { cfg.repMode = selRepMode.value; world.p.repMode = cfg.repMode; world.p.gossipSpeed = cfg.repMode === 'gossip' ? 2 : 0; clearPresetHighlight(); });
+sObsErr.addEventListener('input', () => { cfg.obsError = Number(sObsErr.value) / 100; world.p.obsError = cfg.obsError; document.getElementById('vObsErr').textContent = `${Number(sObsErr.value).toFixed(1)}%`; clearPresetHighlight(); });
+sSlander.addEventListener('input', () => { cfg.slanderProb = Number(sSlander.value) / 100; world.p.slanderProb = cfg.slanderProb; document.getElementById('vSlander').textContent = `${Number(sSlander.value).toFixed(1)}%`; clearPresetHighlight(); });
+sMove.addEventListener('input', () => { cfg.moveProb = Number(sMove.value) / 100; world.p.moveProb = cfg.moveProb; document.getElementById('vMove').textContent = `${sMove.value}%`; clearPresetHighlight(); });
+sMixing.addEventListener('input', () => { cfg.mixing = Number(sMixing.value) / 100; world.p.mixing = cfg.mixing; document.getElementById('vMixing').textContent = `${sMixing.value}%`; clearPresetHighlight(); });
+selTTL.addEventListener('change', () => { cfg.memoryTTL = selTTL.value === 'Infinity' ? Infinity : Number(selTTL.value); world.p.memoryTTL = cfg.memoryTTL; clearPresetHighlight(); });
+selCorrob.addEventListener('change', () => { cfg.corroboration = Number(selCorrob.value); cfg.localDirect = cfg.corroboration >= 2; world.p.corroboration = cfg.corroboration; world.p.localDirect = cfg.localDirect; clearPresetHighlight(); });
+sVerify.addEventListener('input', () => { cfg.directVerify = Number(sVerify.value) / 100; world.p.directVerify = cfg.directVerify; document.getElementById('vVerify').textContent = `${sVerify.value}%`; clearPresetHighlight(); });
+
+inSeed.addEventListener('change', () => { cfg.seed = Math.max(1, Math.round(Number(inSeed.value) || 1)); inSeed.value = String(cfg.seed); });
+document.getElementById('btnRndSeed').addEventListener('click', () => {
+  cfg.seed = Math.floor(Math.random() * 9999) + 1; inSeed.value = String(cfg.seed); running = true; dismissStartOverlay(); initWorld(); syncPlayBtn();
+});
+document.getElementById('btnApplyReset').addEventListener('click', () => {
+  cfg.seed = Math.max(1, Math.round(Number(inSeed.value) || 1)); running = true; dismissStartOverlay(); initWorld(); syncPlayBtn();
+});
+
+document.getElementById('chkWaves').addEventListener('change', (e) => { showWaves = e.target.checked; });
+document.getElementById('chkHalos').addEventListener('change', (e) => { showHalos = e.target.checked; });
+document.getElementById('chkArcs').addEventListener('change', (e) => { showArcs = e.target.checked; });
+document.getElementById('chkOrbit').addEventListener('change', (e) => { controls.autoRotate = e.target.checked; });
+document.getElementById('chkBloom').addEventListener('change', (e) => { bloomPass.enabled = e.target.checked; });
+document.getElementById('btnResetCam').addEventListener('click', () => { camera.position.copy(DEFAULT_CAM_POS); controls.target.copy(DEFAULT_CAM_TGT); controls.update(); });
+
+const btnShare = document.getElementById('btnShare');
+btnShare.addEventListener('click', async () => {
+  const u = new URL(location.href);
+  u.search = '';
+  u.searchParams.set('judge', cfg.judgingMode);
+  u.searchParams.set('rep', cfg.repMode);
+  u.searchParams.set('err', cfg.obsError.toFixed(3));
+  u.searchParams.set('slander', cfg.slanderProb.toFixed(3));
+  u.searchParams.set('move', cfg.moveProb.toFixed(2));
+  u.searchParams.set('mix', cfg.mixing.toFixed(2));
+  u.searchParams.set('ttl', cfg.memoryTTL === Infinity ? 'Infinity' : String(cfg.memoryTTL));
+  u.searchParams.set('corrob', String(cfg.corroboration));
+  u.searchParams.set('verify', cfg.directVerify.toFixed(2));
+  u.searchParams.set('seed', String(cfg.seed));
+  window.history.replaceState?.(null, '', u.toString());
+  try { await navigator.clipboard.writeText(u.toString()); btnShare.textContent = 'Copied!'; }
+  catch { btnShare.textContent = 'URL Updated'; }
+  setTimeout(() => { btnShare.textContent = 'Copy Share URL'; }, 1600);
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.code === 'Space') { e.preventDefault(); btnPlay.click(); }
+  else if (e.key === 'r' || e.key === 'R') document.getElementById('btnReset').click();
+  else if (e.key === 'Escape') {
+    if (!extinctOverlay.classList.contains('hidden')) hideExtinctOverlay();
+    if (selectedPatch !== null) { selectedPatch = null; updateInspector(); }
+  }
+});
+
+window.addEventListener('resize', () => {
+  view = getViewSize();
+  camera.aspect = view.w / view.h;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(view.dpr);
+  renderer.setSize(view.w, view.h, false);
+  composer.setPixelRatio(view.dpr);
+  composer.setSize(view.w, view.h);
+  bloomPass.resolution.set(Math.max(1, Math.round(view.w * 0.5)), Math.max(1, Math.round(view.h * 0.5)));
+  for (const a of arcPool) a.mat.resolution.set(view.w, view.h);
+  drawChart();
+});
+
+if (presetKey && PRESETS[presetKey]) {
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.toggle('active', b.dataset.preset === presetKey));
+  document.querySelectorAll('.world-opt').forEach(b => b.classList.toggle('active', b.dataset.preset === presetKey));
+  presetDesc.textContent = PRESETS[presetKey].desc;
+}
+
+syncControlsFromCfg();
+syncPlayBtn();
+initWorld();
+
+let lastNow = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+  lastNow = now;
+  simTime += dt;
+
+  if (running) {
+    if (world.creatures.length === 0) {
+      running = false; syncPlayBtn(); showExtinctOverlay();
+    } else {
+      tickAccum += dt * tps;
+      const maxSteps = Math.min(8, Math.floor(tickAccum));
+      let stepsThisFrame = 0;
+      while (stepsThisFrame < maxSteps && world.creatures.length > 0) {
+        stepWorldOnce(stepsThisFrame === maxSteps - 1);
+        tickAccum -= 1;
+        stepsThisFrame++;
+      }
+      if (stepsThisFrame > 0) updateHudAndChart(world.creatures.length === 0);
+      if (world.creatures.length === 0) { running = false; syncPlayBtn(); showExtinctOverlay(); }
+    }
+  }
+
+  updateTiles(world.R, dt, false);
+  updateCrowd(world.creatures, simTime, dt, false);
+  updateRings(simTime, showWaves);
+  updateArcs(simTime, showArcs);
+  if (selectedPatch !== null) reticleMesh.position.y = tileHVis[selectedPatch] + 0.015;
+  controls.update();
+  composer.render();
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
