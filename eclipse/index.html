@@ -1,0 +1,2841 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Nullarium — Real-Time NASA DE441 Solar System, Eclipses &amp; 3-Body Chaos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #05070e;
+    --panel: rgba(9, 13, 24, 0.80);
+    --panel-strong: rgba(11, 16, 30, 0.92);
+    --border: rgba(148, 163, 184, 0.16);
+    --border-bright: rgba(148, 163, 184, 0.34);
+    --text: #eef2ff;
+    --muted: #94a3b8;
+    --cyan: #38bdf8;
+    --gold: #fbbf24;
+    --amber: #f59e0b;
+    --coral: #fb7185;
+    --emerald: #34d399;
+    --violet: #a78bfa;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    user-select: none;
+  }
+
+  #stage {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    display: block;
+  }
+
+  /* Top-Left Telemetry HUD */
+  #hudTopLeft {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    z-index: 20;
+    max-width: min(440px, calc(100vw - 86px));
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--panel);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+    pointer-events: auto;
+  }
+
+  .eyebrow-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 4px;
+  }
+
+  .eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--cyan);
+  }
+
+  .back-link {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    color: var(--muted);
+    text-decoration: none;
+    border-bottom: 1px dashed rgba(148, 163, 184, 0.35);
+    transition: color 0.15s ease;
+  }
+  .back-link:hover { color: var(--text); }
+
+  h1 {
+    margin: 0 0 4px 0;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.18;
+    letter-spacing: -0.02em;
+  }
+
+  .sub {
+    margin: 0 0 11px 0;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+
+  .status-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  #statusBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    background: rgba(52, 211, 153, 0.14);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    color: var(--emerald);
+  }
+  #statusBadge.warn {
+    background: rgba(251, 191, 36, 0.15);
+    border-color: rgba(251, 191, 36, 0.4);
+    color: var(--gold);
+  }
+  #statusBadge.danger {
+    background: rgba(251, 113, 133, 0.16);
+    border-color: rgba(251, 113, 133, 0.44);
+    color: var(--coral);
+  }
+  #statusBadge.eclipse {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.45);
+    color: var(--cyan);
+  }
+
+  .dot-live {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 8px currentColor;
+    animation: pulseDot 1.6s infinite ease-in-out;
+  }
+  @keyframes pulseDot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.75); }
+  }
+
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .metric {
+    padding: 7px 10px;
+    border-radius: 9px;
+    background: rgba(15, 23, 42, 0.62);
+    border: 1px solid rgba(148, 163, 184, 0.12);
+  }
+  .metric-k {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9.5px;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+  .metric-v {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #skyInfo {
+    display: none;
+    margin-top: 9px;
+    padding: 7px 10px;
+    border-radius: 9px;
+    background: rgba(56, 189, 248, 0.10);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--cyan);
+  }
+  #sunViews {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 10px;
+    font-size: 10px;
+    color: var(--muted);
+  }
+  #sunViews[hidden] { display: none; }
+  #sunViewToggle {
+    color: var(--cyan);
+    background: rgba(56,189,248,.10);
+    border-color: rgba(56,189,248,.36);
+    min-height: 34px;
+  }
+  #sunViewToggle:hover { background: rgba(56,189,248,.2); }
+
+  #scaleNote {
+    margin-top: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+
+  body.chaos #bottomBar .view-buttons,
+  body.chaos #bottomBar .divider-v,
+  body.chaos #bottomBar [data-speed]:not([data-speed="0"]):not([data-speed="1"]),
+  body.chaos .nasa-only,
+  body.chaos #scaleNote {
+    display: none !important;
+  }
+
+  .speed-box {
+    margin-top: 8px;
+    padding: 9px 10px;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.66);
+    border: 1px solid var(--border);
+  }
+  .speed-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    margin-bottom: 6px;
+  }
+  #speedReadout {
+    color: var(--cyan);
+    font-weight: 600;
+  }
+  #speedSlider {
+    width: 100%;
+    accent-color: var(--cyan);
+    cursor: pointer;
+  }
+
+  /* Bottom Quick Bar for Camera & Time */
+  #bottomBar {
+    position: fixed;
+    left: 16px;
+    bottom: 16px;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 5px 8px;
+    border-radius: 12px;
+    background: var(--panel);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+
+  .pill-btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.72);
+    color: var(--muted);
+    font-family: 'Inter', sans-serif;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 5px 9px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+  .pill-btn:hover {
+    color: var(--text);
+    border-color: var(--border-bright);
+    background: rgba(30, 41, 59, 0.85);
+  }
+  .pill-btn.active {
+    color: #04101a;
+    background: var(--cyan);
+    border-color: var(--cyan);
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+  }
+  .pill-btn.warn-active {
+    color: #160f02;
+    background: var(--gold);
+    border-color: var(--gold);
+  }
+
+  .divider-v {
+    width: 1px;
+    background: var(--border);
+    margin: 2px 2px;
+  }
+
+  /* Right Collapsible Drawer */
+  #drawerToggle {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 30;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: var(--panel-strong);
+    backdrop-filter: blur(14px);
+    color: var(--text);
+    font-size: 17px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+    transition: border-color 0.15s ease, transform 0.15s ease;
+  }
+  #drawerToggle:hover {
+    border-color: var(--cyan);
+    transform: translateY(-1px);
+  }
+
+  #drawer {
+    position: fixed;
+    top: 16px;
+    right: 66px;
+    z-index: 25;
+    width: 304px;
+    max-height: calc(100vh - 84px);
+    overflow-y: auto;
+    padding: 15px;
+    border-radius: 15px;
+    background: var(--panel-strong);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--border);
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65);
+    transition: transform 0.22s ease, opacity 0.22s ease;
+  }
+  #drawer.collapsed {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(24px);
+  }
+
+  #drawer::-webkit-scrollbar { width: 5px; }
+  #drawer::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.25);
+    border-radius: 4px;
+  }
+
+  .sec-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 12px 0 8px 0;
+  }
+  .sec-title:first-child { margin-top: 0; }
+
+  .preset-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .preset-btn {
+    width: 100%;
+    text-align: left;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.66);
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .preset-btn:hover {
+    border-color: var(--border-bright);
+    background: rgba(30, 41, 59, 0.85);
+  }
+  .preset-btn.active {
+    border-color: var(--cyan);
+    background: rgba(56, 189, 248, 0.12);
+    box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.25);
+  }
+  .ephem-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .ephem-btn {
+    text-align: left;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.66);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .ephem-btn small {
+    font-size: 10.5px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .ephem-btn.active {
+    border-color: var(--cyan);
+    background: rgba(56, 189, 248, 0.12);
+    box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.25);
+  }
+  .preset-name {
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .preset-desc {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .btn-row .pill-btn {
+    flex: 1 1 auto;
+    text-align: center;
+    font-size: 11.5px;
+    padding: 6px 8px;
+  }
+
+  .action-btn {
+    width: 100%;
+    margin-top: 6px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(251, 191, 36, 0.42);
+    background: rgba(251, 191, 36, 0.12);
+    color: var(--gold);
+    font-family: 'Inter', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .action-btn:hover {
+    background: rgba(251, 191, 36, 0.22);
+  }
+  .action-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 2px;
+    font-size: 12px;
+    color: var(--text);
+  }
+  .toggle-row input {
+    accent-color: var(--cyan);
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+  }
+
+  .mini-telemetry {
+    margin-top: 8px;
+    padding: 9px 10px;
+    border-radius: 9px;
+    background: rgba(2, 6, 23, 0.6);
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .mini-telemetry span { color: var(--text); }
+
+  #drawerToggle[aria-expanded="false"] {
+    width: auto;
+    gap: 9px;
+    padding: 0 13px;
+  }
+  #drawerToggle[aria-expanded="false"]::after {
+    content: 'Scenarios';
+    font: 600 12px Inter, sans-serif;
+  }
+  .surface-credits { font-size: 10px; line-height: 1.6; color: var(--muted); margin-top: 10px; }
+  .surface-credits a { color: inherit; }
+  body.detail #hudTopLeft { max-width: min(375px, calc(100vw - 86px)); }
+  body.detail .metric-v { font-size: 11.3px; }
+  .view-buttons, .time-buttons { display: contents; }
+  @media (max-width: 1010px) {
+    #bottomBar { flex-direction: column; flex-wrap: nowrap; right: 16px; max-width: 465px; }
+    .view-buttons, .time-buttons { display: flex; gap: 3px; }
+    #bottomBar .pill-btn { flex: 1 1 auto; padding: 8px 2px; }
+    #bottomBar .divider-v { display: none; }
+    #drawer { max-height: calc(100vh - 140px); }
+  }
+  @media (max-width: 1060px) {
+    body.detail .sub, body.detail .metric:nth-child(n+3) { display: none; }
+    body.detail h1 { margin-bottom: 9px; }
+  }
+  @media (max-width: 720px) {
+    #drawerToggle[aria-expanded="false"]::after { display: none; }
+    #drawerToggle[aria-expanded="false"] { width: 38px; padding: 0; }
+    body.detail #hudTopLeft { max-width: calc(100vw - 64px); }
+    body.detail .metric-v { font-size: 10px; }
+    #bottomBar .pill-btn { padding: 9px 1px; font-size: clamp(10px, 2.95vw, 12px); }
+    #bottomBar .time-buttons button { font-size: clamp(9px, 2.6vw, 11px); }
+    .view-buttons span { display: none; }
+    #hudTopLeft {
+      top: 10px;
+      left: 10px;
+      max-width: calc(100vw - 64px);
+      padding: 10px 12px;
+    }
+    h1 { font-size: 16px; }
+    .sub { font-size: 11px; margin-bottom: 8px; }
+    .metric { padding: 6px 8px; }
+    .metric-v {
+      font-size: 11.2px;
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+      word-break: break-word;
+    }
+    #drawerToggle {
+      top: 10px;
+      right: 10px;
+      width: 38px;
+      height: 38px;
+    }
+    #drawer {
+      top: 56px;
+      right: 10px;
+      width: calc(100vw - 20px);
+      max-height: calc(100vh - 170px);
+    }
+    #bottomBar {
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      max-width: min(465px, calc(100vw - 20px));
+      overflow-x: auto;
+      flex-wrap: nowrap;
+    }
+  }
+  body.cinema-mode #hudTopLeft,
+  body.cinema-mode #drawer,
+  body.cinema-mode #drawerToggle,
+  body.cinema-mode #bottomBar,
+  body.cinema-mode #skyInfo,
+  body.cinema-mode #scaleNote,
+  body.cinema-mode #sunViews {
+    display: none !important;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<!-- Top-Left Live HUD -->
+<section id="hudTopLeft">
+  <div class="eyebrow-row">
+    <span class="eyebrow">NULLARIUM · NASA DE441</span>
+    <a class="back-link" href="../index.html">← Nullarium Home</a>
+  </div>
+  <h1 id="sceneTitle">Real-Time Solar System &amp; Eclipses</h1>
+  <p class="sub" id="sceneSub">10-body symplectic Yoshida-4 physics seeded from NASA JPL Horizons (2026-12-18 00:00 TDB) synced live to your clock.</p>
+
+  <div class="status-line">
+    <div id="statusBadge"><span class="dot-live"></span><span id="statusText">LIVE REAL-TIME · 1×</span></div>
+  </div>
+
+  <div class="metrics-grid">
+    <div class="metric">
+      <div class="metric-k" id="kUtc">UTC Clock</div>
+      <div class="metric-v" id="mUtc">2026-12-18 00:00:00</div>
+    </div>
+    <div class="metric">
+      <div class="metric-k" id="kDist">Earth–Moon</div>
+      <div class="metric-v" id="mMoonDist">385,530 km</div>
+    </div>
+    <div class="metric">
+      <div class="metric-k" id="kAlign">Eclipse Axis (γ)</div>
+      <div class="metric-v" id="mGamma">--</div>
+    </div>
+    <div class="metric">
+      <div class="metric-k">Symplectic Drift</div>
+      <div class="metric-v" id="mDrift">0.00e+0</div>
+    </div>
+  </div>
+  <div id="scaleNote">Sizes &amp; distances not to scale</div>
+  <div id="skyInfo">🔭 Telephoto Sky View · Scroll mouse wheel to zoom (2.6° FOV)</div>
+  <div id="sunViews" hidden>
+    <button class="pill-btn" id="sunViewToggle">View Earth from Sun</button>
+    <span>Sizes and distances scaled</span>
+  </div>
+</section>
+
+<!-- Bottom Quick Bar -->
+<div id="bottomBar">
+  <div class="view-buttons">
+    <button class="pill-btn active" data-cam="earth"><span>🌍 </span>Earth</button>
+    <button class="pill-btn" data-cam="moon"><span>🌕 </span>Moon</button>
+    <button class="pill-btn" data-cam="sun" title="Sun close-up"><span>☀️ </span>Sun</button>
+    <button class="pill-btn" data-cam="orbit" title="Earth–Moon orbital overview"><span>◎ </span>Orbit</button>
+    <button class="pill-btn" data-cam="solar"><span>🪐 </span>Solar</button>
+    <button class="pill-btn" data-cam="shadow"><span>🌒 </span>Shadow</button>
+    <button class="pill-btn" data-cam="sky"><span>🔭 </span>Sky</button>
+  </div>
+  <div class="divider-v"></div>
+  <div class="time-buttons">
+  <button class="pill-btn" data-speed="0">⏸</button>
+  <button class="pill-btn active" data-speed="1">1×</button>
+  <button class="pill-btn" data-speed="60">1m/s</button>
+  <button class="pill-btn" data-speed="3600">1h/s</button>
+  <button class="pill-btn" data-speed="86400">1d/s</button>
+  <button class="pill-btn" data-speed="604800">7d/s</button>
+  <button class="pill-btn" data-speed="2592000">30d/s</button>
+  <button class="pill-btn" data-speed="31557600">1yr/s</button>
+  <button class="pill-btn" id="btnReverse">↺</button>
+  </div>
+</div>
+
+<!-- Right Collapsible Controls Drawer -->
+<button id="drawerToggle" aria-label="Toggle scenarios and controls" aria-controls="drawer" title="Toggle Controls">☰</button>
+<aside id="drawer" class="collapsed" inert>
+  <div class="sec-title">Scenarios &amp; Jumps</div>
+  <div class="preset-list">
+    <button class="preset-btn active" data-preset="live">
+      <span class="preset-name">● Live Now (NASA Clock)</span>
+      <span class="preset-desc">Propagate DE441 epoch to exact current browser UTC at 1×</span>
+    </button>
+    <button class="preset-btn" data-preset="solar_fast">
+      <span class="preset-name">🚀 Hyper Solar Orbit (90 d/s)</span>
+      <span class="preset-desc">Watch all 8 planets &amp; corkscrew Moon zip around the Sun</span>
+    </button>
+    <button class="preset-btn" data-preset="eclipse_feb2027">
+      <span class="preset-name">🌘 Feb 6, 2027 — Annular Eclipse</span>
+      <span class="preset-desc">Ring of Fire · South Atlantic &amp; South America (γ ≈ 0.30)</span>
+    </button>
+    <button class="preset-btn" data-preset="eclipse_aug2027">
+      <span class="preset-name">🌑 Aug 2, 2027 — Total Eclipse</span>
+      <span class="preset-desc">Great North African Totality · 6m 23s max (γ ≈ 0.14)</span>
+    </button>
+    <button class="preset-btn" data-preset="hill_break">
+      <span class="preset-name">🫧 Break Hill Sphere (Moon 2×)</span>
+      <span class="preset-desc">Move Moon to 771k km — Sun gravity rips it free in ~118d</span>
+    </button>
+    <button class="preset-btn" data-preset="three_suns">
+      <span class="preset-name">☀️ 3 Suns Chaos (1:1:1 Triple)</span>
+      <span class="preset-desc">Equal-mass stars — chaotic dance &amp; slingshot ejection</span>
+    </button>
+    <button class="preset-btn" data-preset="figure8">
+      <span class="preset-name">∞ Eternal Figure-8 Orbit</span>
+      <span class="preset-desc">Chenciner–Montgomery braid · click below to break it</span>
+    </button>
+  </div>
+
+  <button class="action-btn" id="btnNudge" disabled>⚡ +2% Velocity Nudge (Break Figure-8)</button>
+
+  <div class="sec-title">Time Warp Speed</div>
+  <div class="speed-box">
+    <div class="speed-head">
+      <span>Rate</span>
+      <span id="speedReadout">1× Live</span>
+    </div>
+    <input type="range" id="speedSlider" min="0" max="7.98" step="0.02" value="0" />
+  </div>
+
+  <div class="sec-title nasa-only">Ephemeris Source</div>
+  <div class="ephem-switch nasa-only" role="radiogroup" aria-label="Ephemeris source">
+    <button class="ephem-btn active" data-ephem="anchored" role="radio" aria-checked="true">NASA-anchored<small>Re-synced monthly</small></button>
+    <button class="ephem-btn" data-ephem="pure" role="radio" aria-checked="false">Pure Newton<small>1 snapshot only</small></button>
+  </div>
+
+  <div class="sec-title">Visual Layers</div>
+  <label class="toggle-row nasa-only"><span>Ecliptic &amp; 5.14° Orbit</span><input type="checkbox" id="togEcliptic" checked /></label>
+  <label class="toggle-row nasa-only"><span>Planet Labels</span><input type="checkbox" id="togLabels" checked /></label>
+  <label class="toggle-row"><span>Orbit Trails</span><input type="checkbox" id="togTrails" checked /></label>
+  <label class="toggle-row nasa-only"><span>Moon Shadow Cone</span><input type="checkbox" id="togCone" checked /></label>
+  <label class="toggle-row nasa-only"><span>Hill Sphere (1.5M km)</span><input type="checkbox" id="togHill" /></label>
+  <label class="toggle-row"><span>Cinematic Bloom</span><input type="checkbox" id="togBloom" checked /></label>
+
+  <div class="sec-title" id="ephemTitle">Precision Ephemeris</div>
+  <div class="mini-telemetry" id="ephemBody">
+    <div id="nasaEphem">
+      Epoch JDTDB: <span id="tJd">2461392.50000</span><br />
+      Sun–Earth: <span id="tSunDist">147.211 M km</span><br />
+      Moon Umbra R: <span id="tUmbra">--</span><br />
+      Sun–Moon Sep: <span id="tSep">--</span><br />
+      Anchor: <span id="tAnchor">--</span><br />
+      Pure-Newton drift: <span id="tPureDrift">--</span><br />
+      <span id="tEphemNote" style="color:var(--muted);font-size:10px;">10 bodies + Earth J2 · NASA Horizons anchors</span>
+    </div>
+    <div id="chaosEphem" style="display:none">
+      Integrator: <span>Yoshida-4 Symplectic</span><br />
+      Units: <span>1 AU · 1 M☉ (G = 1)</span><br />
+      Min Pair Dist: <span id="cMinPair">--</span><br />
+      Total Energy: <span id="cEnergy">--</span>
+    </div>
+  </div>
+  <div class="surface-credits">Surface maps · NASA Earth Observatory
+    <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">Blue Marble</a>,
+    <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">Black Marble</a>
+    and <a href="https://science.nasa.gov/svs/cgi-moon-kit/">NASA GSFC / LRO</a>.
+    <a href="https://science.nasa.gov/svs/full-map-of-the-suns-surface-3/">Sun · NASA STEREO / SDO</a>.
+    Clouds and solar activity are illustrative.
+  </div>
+</aside>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+import {
+  NBodySystem,
+  C_LIGHT_KMS,
+  TDB_MINUS_UTC_SEC,
+  BODY_RADII_KM,
+  EARTH_J2_ECLIPTIC,
+  FIGURE8_IC,
+} from '../threebody-sim.js';
+import { NASA_EPOCH_2026 } from '../nasa-epoch-2026.js';
+import { NASA_ANCHORS, BODY_KEYS as ANCHOR_KEYS, ANCHOR_META } from '../nasa-anchors.js';
+import { makeEarth, makeMoon } from './portrait/surfaces.js';
+import { loadSun } from './portrait/sun.js';
+import { makeEarthTexture, makeEarthNightTexture, makeMoonTexture } from './portrait/original.js';
+
+// ---------------------------------------------------------------------------
+// Constants & Epoch Time Conversion
+// ---------------------------------------------------------------------------
+const EPOCH_TDB_MS = Date.parse('2026-12-18T00:00:00.000Z');
+const EPOCH_UTC_MS = EPOCH_TDB_MS - TDB_MINUS_UTC_SEC * 1000;
+const KM_PER_AU = 149597870.7;
+const EARTH_HILL_KM = 1496500;
+const EARTH_UNIT_KM = 50000; // 1 scene unit = 50,000 km in Earth-Moon mode
+const SIDEREAL_DAY_SEC = 86164.0905;
+
+const NASA_BODIES = NASA_EPOCH_2026.bodies.map((b) => ({
+  key: b.key,
+  name: b.name,
+  gm: b.gm,
+  pos: [...b.posKm],
+  vel: [...b.velKmS],
+}));
+
+const IDX = Object.fromEntries(NASA_BODIES.map((b, i) => [b.key, i]));
+
+function formatUtc(ms) {
+  const d = new Date(ms);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+}
+
+/**
+ * Propagate an NBodySystem rapidly from t=0 to targetSec while preserving
+ * 4th-order symplectic accuracy around the target window.
+ */
+function propagateFast(baseBodies, targetSec, opts = {}, startSec = 0) {
+  const sys = new NBodySystem(baseBodies, opts);
+  sys.time = startSec;
+  const sign = targetSec >= startSec ? 1 : -1;
+  let rem = Math.abs(targetSec - startSec);
+  const fineWindow = 43200; // last 12 hours at 60s steps
+
+  if (rem > fineWindow) {
+    const coarse = rem - fineWindow;
+    const coarseDt = sign * 1800;
+    const nCoarse = Math.floor(coarse / 1800);
+    for (let i = 0; i < nCoarse; i++) sys.stepYoshida4(coarseDt);
+    const coarseRem = (coarse - nCoarse * 1800) * sign;
+    if (Math.abs(coarseRem) > 1e-6) sys.stepYoshida4(coarseRem);
+    rem = fineWindow;
+  }
+
+  const fineDt = sign * 60;
+  const nFine = Math.floor(rem / 60);
+  for (let i = 0; i < nFine; i++) sys.stepYoshida4(fineDt);
+  const frac = (rem - nFine * 60) * sign;
+  if (Math.abs(frac) > 1e-6) sys.stepYoshida4(frac);
+
+  return sys;
+}
+
+function nasaOpts() {
+  return { j2: { primaryIdx: IDX.earth, targetIdx: IDX.moon, ...EARTH_J2_ECLIPTIC } };
+}
+
+// ---------------------------------------------------------------------------
+// Monthly NASA Horizons anchors (web/nasa-anchors.js, built by sim/fetch-horizons-anchors.mjs).
+// In anchored mode the simulator restarts from the nearest real NASA state whenever the clock
+// moves closer to another anchor, so it never integrates more than ~15 days on its own.
+// ---------------------------------------------------------------------------
+const ANCHORS = NASA_ANCHORS.map(([tSec, flat]) => ({
+  tSec,
+  bodies: NASA_BODIES.map((b) => {
+    const o = ANCHOR_KEYS.indexOf(b.key) * 6;
+    return { key: b.key, name: b.name, gm: b.gm, pos: flat.slice(o, o + 3), vel: flat.slice(o + 3, o + 6) };
+  }),
+}));
+const ANCHOR_HALF_STEP_SEC = (ANCHOR_META.stepDays * 86400) / 2;
+const ANCHOR_RANGE = [ANCHORS[0].tSec - ANCHOR_HALF_STEP_SEC, ANCHORS[ANCHORS.length - 1].tSec + ANCHOR_HALF_STEP_SEC];
+
+function nearestAnchorIndex(tSec) {
+  let lo = 0;
+  let hi = ANCHORS.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (ANCHORS[mid].tSec <= tSec) lo = mid;
+    else hi = mid;
+  }
+  return Math.abs(ANCHORS[hi].tSec - tSec) < Math.abs(ANCHORS[lo].tSec - tSec) ? hi : lo;
+}
+
+function usesAnchors() {
+  return state.ephem === 'anchored' && state.preset !== 'hill_break';
+}
+
+/** NASA system at targetSec (seconds TDB since 2026-12-18), from the nearest anchor or the single snapshot. */
+function nasaSystemAt(targetSec) {
+  if (!usesAnchors()) return propagateFast(NASA_BODIES, targetSec, nasaOpts());
+  const a = ANCHORS[nearestAnchorIndex(targetSec)];
+  return propagateFast(a.bodies, targetSec, nasaOpts(), a.tSec);
+}
+
+/** Move an existing system to targetSec with the same steps as propagateFast. */
+function advanceSystem(sys, targetSec) {
+  const sign = targetSec >= sys.time ? 1 : -1;
+  if (Math.abs(targetSec - sys.time) > 43200) {
+    const n = Math.floor((Math.abs(targetSec - sys.time) - 43200) / 1800);
+    for (let i = 0; i < n; i++) sys.stepYoshida4(sign * 1800);
+  }
+  const n = Math.floor(Math.abs(targetSec - sys.time) / 60);
+  for (let i = 0; i < n; i++) sys.stepYoshida4(sign * 60);
+  const frac = targetSec - sys.time;
+  if (Math.abs(frac) > 1e-6) sys.stepYoshida4(frac);
+  return sys;
+}
+
+/**
+ * Find the exact Ecliptic/J2000 point on Earth's surface (relative to Earth center)
+ * that sits dead on the Sun->Moon shadow axis at peak eclipse time.
+ */
+function computePeakObserverICRF(baseBodies, peakUtcIso) {
+  const tPeakSec = (Date.parse(peakUtcIso) - EPOCH_UTC_MS) / 1000;
+  const sys = baseBodies === NASA_BODIES ? nasaSystemAt(tPeakSec) : propagateFast(baseBodies, tPeakSec, nasaOpts());
+  const si = IDX.sun, ei = IDX.earth, mi = IDX.moon;
+  const ex = sys.x[ei], ey = sys.y[ei], ez = sys.z[ei];
+
+  const dES0 = Math.hypot(sys.x[si] - ex, sys.y[si] - ey, sys.z[si] - ez);
+  const tauS = dES0 / C_LIGHT_KMS;
+  const sx = sys.x[si] - sys.vx[si] * tauS;
+  const sy = sys.y[si] - sys.vy[si] * tauS;
+  const sz = sys.z[si] - sys.vz[si] * tauS;
+
+  const dEM0 = Math.hypot(sys.x[mi] - ex, sys.y[mi] - ey, sys.z[mi] - ez);
+  const tauM = dEM0 / C_LIGHT_KMS;
+  const mx = sys.x[mi] - sys.vx[mi] * tauM;
+  const my = sys.y[mi] - sys.vy[mi] * tauM;
+  const mz = sys.z[mi] - sys.vz[mi] * tauM;
+
+  const smx = mx - sx, smy = my - sy, smz = mz - sz;
+  const dSM = Math.hypot(smx, smy, smz);
+  const ux = smx / dSM, uy = smy / dSM, uz = smz / dSM;
+
+  const wx = ex - mx, wy = ey - my, wz = ez - mz;
+  const sAlong = wx * ux + wy * uy + wz * uz;
+  const px = wx - sAlong * ux, py = wy - sAlong * uy, pz = wz - sAlong * uz;
+  const pLen = Math.hypot(px, py, pz);
+  const RE = BODY_RADII_KM.earth;
+
+  let ox, oy, oz;
+  if (pLen < RE) {
+    const depth = Math.sqrt(RE * RE - pLen * pLen);
+    ox = -px - ux * depth;
+    oy = -py - uy * depth;
+    oz = -pz - uz * depth;
+  } else {
+    const sc = RE / Math.max(1e-6, pLen);
+    ox = -px * sc;
+    oy = -py * sc;
+    oz = -pz * sc;
+  }
+  return { tPeakSec, pRel: [ox, oy, oz] };
+}
+
+/**
+ * Exact fraction [0, 1] of Sun disk area occluded by Moon disk.
+ */
+function diskOverlapFraction(rS, rM, d) {
+  if (d >= rS + rM) return 0;
+  if (d <= Math.abs(rM - rS)) {
+    return rM >= rS ? 1.0 : (rM * rM) / (rS * rS);
+  }
+  const c1 = Math.max(-1, Math.min(1, (d * d + rS * rS - rM * rM) / (2 * d * rS)));
+  const c2 = Math.max(-1, Math.min(1, (d * d + rM * rM - rS * rS) / (2 * d * rM)));
+  const a1 = rS * rS * Math.acos(c1);
+  const a2 = rM * rM * Math.acos(c2);
+  const a3 = 0.5 * Math.sqrt(Math.max(0, (-d + rS + rM) * (d + rS - rM) * (d - rS + rM) * (d + rS + rM)));
+  return Math.min(1.0, (a1 + a2 - a3) / (Math.PI * rS * rS));
+}
+
+// ---------------------------------------------------------------------------
+// Three.js Scene, Renderer & Postprocessing
+// ---------------------------------------------------------------------------
+const canvas = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x03050b);
+scene.fog = null;
+
+const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.05, 3000);
+camera.position.set(10.5, 4.4, 11.2);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 0.8;
+controls.maxDistance = 420;
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.48, // subtle, crisp astrophysical glow
+  0.42,
+  0.76
+);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+
+// Lights
+const ambientLight = new THREE.AmbientLight(0x28354e, 0.72);
+scene.add(ambientLight);
+const sunDirLight = new THREE.DirectionalLight(0xfff6e5, 3.1);
+scene.add(sunDirLight);
+const sunPointLight = new THREE.PointLight(0xffcf7a, 2.2, 600, 0.35);
+scene.add(sunPointLight);
+
+// ---------------------------------------------------------------------------
+// Stationary Starfield & Milky Way Backdrop
+// ---------------------------------------------------------------------------
+function createStarfield() {
+  const count = 3000;
+  const pos = new Float32Array(count * 3);
+  const col = new Float32Array(count * 3);
+  const palette = [
+    new THREE.Color(0xdbeafe),
+    new THREE.Color(0xf8fafc),
+    new THREE.Color(0xfef3c7),
+    new THREE.Color(0xc7d2fe),
+  ];
+
+  // Deterministic LCG so star layout stays fixed
+  let seed = 133742;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  for (let i = 0; i < count; i++) {
+    const r = 520 + rand() * 480;
+    const u = rand() * 2 - 1;
+    const phi = rand() * Math.PI * 2;
+    const s = Math.sqrt(1 - u * u);
+    // Slightly concentrate ~30% along galactic band
+    const bandBias = i < 950 ? u * 0.22 : u;
+    const sb = Math.sqrt(1 - bandBias * bandBias);
+    pos[i * 3] = r * sb * Math.cos(phi);
+    pos[i * 3 + 1] = r * bandBias;
+    pos[i * 3 + 2] = r * sb * Math.sin(phi);
+
+    const c = palette[Math.floor(rand() * palette.length)];
+    const lum = 0.55 + rand() * 0.45;
+    col[i * 3] = c.r * lum;
+    col[i * 3 + 1] = c.g * lum;
+    col[i * 3 + 2] = c.b * lum;
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const mat = new THREE.PointsMaterial({
+    size: 1.55,
+    sizeAttenuation: false,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.92,
+    fog: false,
+  });
+  const stars = new THREE.Points(geo, mat);
+  stars.frustumCulled = false;
+  scene.add(stars);
+  return stars;
+}
+const starField = createStarfield();
+
+// ---------------------------------------------------------------------------
+// Procedural Planetary Textures
+// ---------------------------------------------------------------------------
+function makeGlowSprite(colorHex, size = 256, opacity = 0.75) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  const col = new THREE.Color(colorHex);
+  const rgb = `${Math.round(col.r * 255)}, ${Math.round(col.g * 255)}, ${Math.round(col.b * 255)}`;
+  g.addColorStop(0, `rgba(255,255,255,${opacity})`);
+  g.addColorStop(0.24, `rgba(${rgb},${opacity * 0.8})`);
+  g.addColorStop(0.58, `rgba(${rgb},${opacity * 0.22})`);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(c);
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    transparent: true,
+  });
+  return new THREE.Sprite(mat);
+}
+
+// Load once, keeping the procedural art available if any local map is missing.
+const [earthAsset, moonAsset, sunAsset] = await Promise.allSettled([makeEarth(), makeMoon(), loadSun()]);
+for (const asset of [earthAsset, moonAsset, sunAsset]) {
+  if (asset.status === 'rejected') console.warn('Using fallback surface texture', asset.reason);
+}
+
+function makeCoronaTexture() {
+  const s = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = s;
+  const ctx = c.getContext('2d');
+  const cx = s / 2, cy = s / 2;
+
+  // Silky pearly outer plasma halo fading cleanly to 0 before canvas edge
+  const base = ctx.createRadialGradient(cx, cy, s * 0.08, cx, cy, s * 0.48);
+  base.addColorStop(0.0, 'rgba(255, 255, 255, 0.92)');
+  base.addColorStop(0.14, 'rgba(235, 245, 255, 0.72)');
+  base.addColorStop(0.28, 'rgba(185, 218, 255, 0.30)');
+  base.addColorStop(0.55, 'rgba(120, 175, 245, 0.09)');
+  base.addColorStop(0.85, 'rgba(80, 130, 215, 0.02)');
+  base.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, s, s);
+
+  // Soft feathery coronal streamers via anisotropic scaled radial gradients (zero hard edges!)
+  let seed = 314159;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  ctx.save();
+  ctx.translate(cx, cy);
+  for (let i = 0; i < 48; i++) {
+    // Cluster stronger streamers near solar equator, softer plumes near poles
+    const eqBias = i < 34 ? (rand() > 0.5 ? 0 : Math.PI) + (rand() - 0.5) * 0.85 : rand() * Math.PI * 2;
+    const len = (i < 34 ? 0.32 : 0.20) + rand() * 0.14;
+    const wid = 0.018 + rand() * 0.028;
+    const alpha = 0.045 + rand() * 0.065;
+    ctx.save();
+    ctx.rotate(eqBias);
+    ctx.scale(len / 0.25, wid / 0.25);
+    const rg = ctx.createRadialGradient(s * 0.09, 0, 0, s * 0.09, 0, s * 0.18);
+    rg.addColorStop(0, `rgba(240, 248, 255, ${alpha})`);
+    rg.addColorStop(0.45, `rgba(180, 220, 255, ${alpha * 0.45})`);
+    rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.arc(s * 0.09, 0, s * 0.18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Subtle rose-pink inner chromosphere ring
+  const chromo = ctx.createRadialGradient(0, 0, s * 0.112, 0, 0, s * 0.145);
+  chromo.addColorStop(0, 'rgba(255, 145, 190, 0.48)');
+  chromo.addColorStop(1, 'rgba(255, 145, 190, 0)');
+  ctx.fillStyle = chromo;
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeDiamondTexture() {
+  const s = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = s;
+  const ctx = c.getContext('2d');
+  const cx = s / 2, cy = s / 2;
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, s * 0.48);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.14, 'rgba(255,252,235,0.92)');
+  g.addColorStop(0.4, 'rgba(255,230,170,0.32)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, s, s);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  for (let i = 0; i < 6; i++) {
+    ctx.rotate(Math.PI / 3);
+    const sg = ctx.createLinearGradient(-s * 0.46, 0, s * 0.46, 0);
+    sg.addColorStop(0, 'rgba(255,255,255,0)');
+    sg.addColorStop(0.5, 'rgba(255,255,255,0.85)');
+    sg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(-s * 0.46, -1.5, s * 0.92, 3);
+  }
+  ctx.restore();
+  return new THREE.CanvasTexture(c);
+}
+
+function makeLabelSprite(text, colorHex) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 256, 64);
+
+  ctx.font = '600 22px "JetBrains Mono", monospace';
+  const tw = ctx.measureText(text).width;
+  const bw = Math.min(240, tw + 26);
+  const bx = (256 - bw) / 2;
+
+  ctx.fillStyle = 'rgba(5, 8, 18, 0.78)';
+  ctx.strokeStyle = colorHex;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(bx, 14, bw, 34, 10);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 128, 32);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const sp = new THREE.Sprite(mat);
+  sp.scale.set(2.4, 0.6, 1);
+  sp.renderOrder = 20;
+  return sp;
+}
+
+function makeSunTexture() {
+  const w = 512, h = 256;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ff9a1f';
+  ctx.fillRect(0, 0, w, h);
+
+  let seed = 77711;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 360; i++) {
+    const x = rand() * w, y = rand() * h, r = 6 + rand() * 24;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, rand() > 0.4 ? 'rgba(255,244,195,0.75)' : 'rgba(234,88,12,0.75)');
+    g.addColorStop(1, 'rgba(255,154,31,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// ---------------------------------------------------------------------------
+// 3D Groups: NASA Solar/Earth-Moon World & 3-Body Chaos World
+// ---------------------------------------------------------------------------
+const nasaGroup = new THREE.Group();
+scene.add(nasaGroup);
+
+// One Sun for every camera, including the Earth–Moon orbital overview.
+const detailedSun = sunAsset.value;
+const sunMesh = new THREE.Mesh(
+  detailedSun?.geometry ?? new THREE.SphereGeometry(1, 48, 32),
+  detailedSun?.material ?? new THREE.MeshBasicMaterial({ map: makeSunTexture(), color: 0xffd584 })
+);
+const sunCorona = detailedSun?.detail ?? makeGlowSprite(0xffae34, 256, 0.85);
+if (!detailedSun) sunCorona.scale.set(5.4, 5.4, 1);
+sunMesh.add(sunCorona);
+nasaGroup.add(sunMesh);
+
+function updateSun(view, time) {
+  // Sky renders the eclipse corona separately based on occultation.
+  sunCorona.visible = view !== 'sky';
+  if (detailedSun) detailedSun.phase.value = (time / 2.5) % (Math.PI*2);
+  sunMesh.rotation.y = ((time / (25 * 86400)) % 1) * 2 * Math.PI;
+}
+
+// Earth group (tilted 23.44 deg)
+const earthGroup = new THREE.Group();
+nasaGroup.add(earthGroup);
+
+const earthTilt = new THREE.Group();
+earthTilt.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0),
+  icrfToThree(...EARTH_J2_ECLIPTIC.pole).normalize());
+earthGroup.add(earthTilt);
+
+const earthShader = earthAsset.value?.uniforms;
+const earthMesh = earthAsset.value?.surface ?? new THREE.Mesh(
+  new THREE.SphereGeometry(0.55, 64, 48),
+  new THREE.MeshStandardMaterial({
+    map: makeEarthTexture(), emissiveMap: makeEarthNightTexture(),
+    emissive: 0xffb85c, emissiveIntensity: 0.45, roughness: 0.72, metalness: 0.08,
+  })
+);
+earthTilt.add(earthMesh);
+const sunInEquator = new THREE.Vector3();
+const toEquator = earthTilt.quaternion.clone().invert();
+
+function updateEarthSurface(sunDirection, time) {
+  // Keep the visual prime meridian near solar noon at 12 UTC. The surface,
+  // city lights and cloud drift follow the same clock in every orbital view.
+  sunInEquator.copy(sunDirection).applyQuaternion(toEquator);
+  const utcDays = (EPOCH_UTC_MS / 1000 + time) / 86400;
+  earthMesh.rotation.y = Math.atan2(-sunInEquator.z, sunInEquator.x)
+    + ((utcDays % 1) - 0.5) * 2 * Math.PI;
+  if (earthShader) {
+    earthShader.sun.value.copy(sunDirection);
+    earthShader.drift.value = -(time / (86400 * 18)) % 1;
+  }
+}
+
+// Dark eclipse umbra projection spot attached inside earthGroup (aimed at Sun side during eclipses)
+const umbraSpot = new THREE.Mesh(
+  new THREE.SphereGeometry(0.553, 40, 32),
+  new THREE.MeshBasicMaterial({
+    color: 0x03050a,
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false,
+  })
+);
+earthGroup.add(umbraSpot);
+
+function makeShadowSpotTexture() {
+  const s = 128;
+  const c = document.createElement('canvas');
+  c.width = c.height = s;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(s / 2, s / 2, s * 0.06, s / 2, s / 2, s / 2);
+  g.addColorStop(0, 'rgba(2, 4, 10, 0.96)');
+  g.addColorStop(0.28, 'rgba(4, 7, 16, 0.85)');
+  g.addColorStop(0.65, 'rgba(8, 13, 26, 0.35)');
+  g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, s, s);
+  const tex = new THREE.CanvasTexture(c);
+  return tex;
+}
+
+// Soft eclipse spot sprite placed near Earth's lit surface during eclipse
+const eclipsePatchMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.32, 0.32),
+  new THREE.MeshBasicMaterial({
+    map: makeShadowSpotTexture(),
+    transparent: true,
+    opacity: 0.95,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  })
+);
+eclipsePatchMesh.visible = false;
+earthGroup.add(eclipsePatchMesh);
+
+// Earth Hill Sphere (1.5M km = 30 units in Earth-Moon mode)
+const hillGroup = new THREE.Group();
+const hillGeo = new THREE.SphereGeometry(EARTH_HILL_KM / EARTH_UNIT_KM, 32, 20);
+const hillWire = new THREE.LineSegments(
+  new THREE.WireframeGeometry(hillGeo),
+  new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.14 })
+);
+hillGroup.add(hillWire);
+const hillEquatorial = new THREE.LineLoop(
+  new THREE.BufferGeometry().setFromPoints(
+    Array.from({ length: 128 }, (_, i) => {
+      const a = (i / 128) * Math.PI * 2;
+      const r = EARTH_HILL_KM / EARTH_UNIT_KM;
+      return new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r);
+    })
+  ),
+  new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42 })
+);
+hillGroup.add(hillEquatorial);
+earthGroup.add(hillGroup);
+
+// Moon + Dark Earthshine Sky-Cam material
+const moonMesh = moonAsset.value ?? new THREE.Mesh(
+  new THREE.SphereGeometry(0.175, 48, 36),
+  new THREE.MeshStandardMaterial({ map: makeMoonTexture(), roughness: 0.92 })
+);
+const moonMatNormal = moonMesh.material;
+const moonMatSky = new THREE.MeshBasicMaterial({
+  map: moonMatNormal.map, color: 0x0a0e18,
+});
+nasaGroup.add(moonMesh);
+
+// Sky-Cam Solar Corona & Diamond Ring effects
+const skyGroup = new THREE.Group();
+skyGroup.visible = false;
+nasaGroup.add(skyGroup);
+
+const coronaSprite = new THREE.Sprite(
+  new THREE.SpriteMaterial({
+    map: makeCoronaTexture(),
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  })
+);
+skyGroup.add(coronaSprite);
+
+const skySunGlowSprite = makeGlowSprite(0xffd27a, 256, 0.72);
+skyGroup.add(skySunGlowSprite);
+
+const diamondSprite = new THREE.Sprite(
+  new THREE.SpriteMaterial({
+    map: makeDiamondTexture(),
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  })
+);
+skyGroup.add(diamondSprite);
+
+// Volumetric Moon Umbra & Penumbra Cones (local +Y = pointing axis; we rotate to Sun->Moon vector)
+const shadowGroup = new THREE.Group();
+const umbraConeGeo = new THREE.CylinderGeometry(0.035, 0.17, 1, 32, 1, true);
+umbraConeGeo.translate(0, 0.5, 0); // base at y=0, tip at y=1
+const umbraCone = new THREE.Mesh(
+  umbraConeGeo,
+  new THREE.MeshBasicMaterial({
+    color: 0x03050a,
+    transparent: true,
+    opacity: 0.56,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  })
+);
+shadowGroup.add(umbraCone);
+
+const penumbraConeGeo = new THREE.CylinderGeometry(0.42, 0.175, 1, 32, 1, true);
+penumbraConeGeo.translate(0, 0.5, 0);
+const penumbraCone = new THREE.Mesh(
+  penumbraConeGeo,
+  new THREE.MeshBasicMaterial({
+    color: 0x0b1220,
+    transparent: true,
+    opacity: 0.16,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  })
+);
+shadowGroup.add(penumbraCone);
+nasaGroup.add(shadowGroup);
+
+// Ecliptic Reference Plane & 5.14° Inclined Moon Kepler Orbit Ring + Orbital Nodes
+const eclipticGroup = new THREE.Group();
+const eclipticDisc = new THREE.Mesh(
+  new THREE.CircleGeometry(9.6, 64),
+  new THREE.MeshBasicMaterial({
+    color: 0xfbbf24,
+    transparent: true,
+    opacity: 0.03,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  })
+);
+eclipticDisc.rotation.x = -Math.PI / 2;
+eclipticGroup.add(eclipticDisc);
+
+[3.8, 7.7, 9.6].forEach((ringR, idx) => {
+  const loop = new THREE.LineLoop(
+    new THREE.BufferGeometry().setFromPoints(
+      Array.from({ length: 128 }, (_, i) => {
+        const a = (i / 128) * Math.PI * 2;
+        return new THREE.Vector3(Math.cos(a) * ringR, 0, Math.sin(a) * ringR);
+      })
+    ),
+    new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: idx === 2 ? 0.22 : 0.12 })
+  );
+  eclipticGroup.add(loop);
+});
+
+// Subtle radial clock spokes
+const spokePts = [];
+for (let i = 0; i < 12; i++) {
+  const a = (i / 12) * Math.PI * 2;
+  spokePts.push(new THREE.Vector3(Math.cos(a) * 0.7, 0, Math.sin(a) * 0.7));
+  spokePts.push(new THREE.Vector3(Math.cos(a) * 9.6, 0, Math.sin(a) * 9.6));
+}
+eclipticGroup.add(
+  new THREE.LineSegments(
+    new THREE.BufferGeometry().setFromPoints(spokePts),
+    new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.09 })
+  )
+);
+nasaGroup.add(eclipticGroup);
+
+const moonOrbitRing = new THREE.Line(
+  new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+  new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.45 })
+);
+moonOrbitRing.frustumCulled = false;
+nasaGroup.add(moonOrbitRing);
+
+const nodeAscMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(0.11, 16, 12),
+  new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+);
+const nodeDescMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(0.11, 16, 12),
+  new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+);
+nasaGroup.add(nodeAscMesh);
+nasaGroup.add(nodeDescMesh);
+
+// Solar System Planets (visual meshes shown in Solar System View)
+const PLANET_META = [
+  { key: 'mercury', label: 'MERCURY', color: 0xb5b8c0, radius: 0.22 },
+  { key: 'venus',   label: 'VENUS',   color: 0xf4c77b, radius: 0.34 },
+  { key: 'earth',   label: 'EARTH',   color: 0x38bdf8, radius: 0.38 },
+  { key: 'mars',    label: 'MARS',    color: 0xf87171, radius: 0.26 },
+  { key: 'jupiter', label: 'JUPITER', color: 0xfbbf77, radius: 0.85 },
+  { key: 'saturn',  label: 'SATURN',  color: 0xfde68a, radius: 0.72, hasRings: true },
+  { key: 'uranus',  label: 'URANUS',  color: 0x67e8f9, radius: 0.48 },
+  { key: 'neptune', label: 'NEPTUNE', color: 0x60a5fa, radius: 0.46 },
+];
+
+const solarExtrasGroup = new THREE.Group();
+nasaGroup.add(solarExtrasGroup);
+const planetMeshes = {};
+const planetRings = {};
+
+for (const pm of PLANET_META) {
+  if (pm.key !== 'earth') {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(pm.radius, 28, 20),
+      new THREE.MeshStandardMaterial({ color: pm.color, roughness: 0.65, metalness: 0.08 })
+    );
+    if (pm.hasRings) {
+      const rGeo = new THREE.RingGeometry(pm.radius * 1.35, pm.radius * 2.25, 64);
+      const rMat = new THREE.MeshBasicMaterial({
+        color: 0xe8d5a7,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.68,
+      });
+      const ring = new THREE.Mesh(rGeo, rMat);
+      ring.rotation.x = Math.PI * 0.42;
+      mesh.add(ring);
+    }
+    solarExtrasGroup.add(mesh);
+    planetMeshes[pm.key] = mesh;
+  }
+
+  // Faint orbital ring updated dynamically or fixed ellipse line
+  const line = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+    new THREE.LineBasicMaterial({ color: pm.color, transparent: true, opacity: 0.26 })
+  );
+  line.frustumCulled = false;
+  solarExtrasGroup.add(line);
+  planetRings[pm.key] = line;
+}
+
+// Local Moon orbit ring around Earth inside Solar System view
+const solarMoonRing = new THREE.LineLoop(
+  new THREE.BufferGeometry().setFromPoints(
+    Array.from({ length: 64 }, (_, i) => {
+      const a = (i / 64) * Math.PI * 2;
+      return new THREE.Vector3(Math.cos(a) * 1.15, 0, Math.sin(a) * 1.15);
+    })
+  ),
+  new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.35 })
+);
+solarExtrasGroup.add(solarMoonRing);
+
+// Floating World Labels
+const labelsGroup = new THREE.Group();
+nasaGroup.add(labelsGroup);
+const bodyLabels = {
+  sun: makeLabelSprite('SUN', '#fbbf24'),
+  moon: makeLabelSprite('MOON', '#cbd5e1'),
+};
+labelsGroup.add(bodyLabels.sun);
+labelsGroup.add(bodyLabels.moon);
+// Separate labels stay legible at solar distances without changing Orbit's scale.
+const sunLabels = new THREE.Group();
+const earthMarker = makeLabelSprite('EARTH', '#38bdf8');
+const moonMarker = makeLabelSprite('MOON', '#cbd5e1');
+sunLabels.add(earthMarker, moonMarker);
+sunLabels.visible = false;
+nasaGroup.add(sunLabels);
+for (const marker of sunLabels.children) {
+  marker.material.depthTest = true;
+  marker.material.sizeAttenuation = false;
+}
+for (const pm of PLANET_META) {
+  const hexStr = `#${pm.color.toString(16).padStart(6, '0')}`;
+  bodyLabels[pm.key] = makeLabelSprite(pm.label, hexStr);
+  labelsGroup.add(bodyLabels[pm.key]);
+}
+
+// Moon trail ribbon (in Earth-Moon & Solar modes)
+const MAX_TRAIL = 420;
+const moonTrailPts = [];
+const moonTrailGeo = new THREE.BufferGeometry();
+moonTrailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX_TRAIL * 3), 3));
+const moonTrailLine = new THREE.Line(
+  moonTrailGeo,
+  new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.62 })
+);
+moonTrailLine.frustumCulled = false;
+nasaGroup.add(moonTrailLine);
+
+// Sun–Moon–Earth reference sightline
+const sightLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+const sightLine = new THREE.Line(
+  sightLineGeo,
+  new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.35 })
+);
+nasaGroup.add(sightLine);
+
+// ---------------------------------------------------------------------------
+// 3-Body Chaos Group (3 Suns & Figure-8)
+// ---------------------------------------------------------------------------
+const chaosGroup = new THREE.Group();
+chaosGroup.visible = false;
+scene.add(chaosGroup);
+
+// Subtle reference floor grid for chaos appreciation
+const chaosGrid = new THREE.GridHelper(16, 24, 0x334155, 0x162033);
+chaosGrid.position.y = -2.2;
+chaosGroup.add(chaosGrid);
+
+const CHAOS_COLORS = [0xfbbf24, 0x38bdf8, 0xfb7185];
+const chaosStars = [];
+const chaosTrails = [];
+
+for (let i = 0; i < 3; i++) {
+  const star = new THREE.Mesh(
+    new THREE.SphereGeometry(0.14, 32, 24),
+    new THREE.MeshBasicMaterial({ color: CHAOS_COLORS[i] })
+  );
+  const glow = makeGlowSprite(CHAOS_COLORS[i], 192, 0.65);
+  glow.scale.set(0.95, 0.95, 1);
+  star.add(glow);
+  chaosGroup.add(star);
+  chaosStars.push(star);
+
+  const tGeo = new THREE.BufferGeometry();
+  tGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX_TRAIL * 3), 3));
+  const tLine = new THREE.Line(
+    tGeo,
+    new THREE.LineBasicMaterial({ color: CHAOS_COLORS[i], transparent: true, opacity: 0.8 })
+  );
+  tLine.frustumCulled = false;
+  chaosGroup.add(tLine);
+  chaosTrails.push({ line: tLine, geo: tGeo, pts: [] });
+}
+
+// ---------------------------------------------------------------------------
+// Simulation State & Presets
+// ---------------------------------------------------------------------------
+const state = {
+  preset: 'live',
+  mode: 'nasa', // 'nasa' | 'chaos'
+  camView: 'earth', // 'earth' | 'moon' | 'sun' | 'orbit' | 'solar' | 'shadow' | 'sky'
+  speed: 1, // sim seconds per real second (1 = real-time)
+  reverse: false,
+  sim: null,
+  liveSync: true,
+  ephem: 'anchored', // 'anchored' (monthly NASA anchors) | 'pure' (single 2026-12-18 snapshot)
+  anchorIdx: -1,
+  skyPeakIso: null,
+  skyFov: 2.6,
+  skyObserver: null,
+  nudgeApplied: false,
+};
+
+function formatSpeedLabel(spd) {
+  if (spd === 0) return 'Paused';
+  if (spd === 1) return state.mode === 'chaos' ? '1×' : '1× Live';
+  if (spd < 60) return `${Math.round(spd)}×`;
+  if (spd < 3600) return `${(spd / 60).toFixed(1).replace(/\.0$/, '')} min/s`;
+  if (spd < 86400) return `${(spd / 3600).toFixed(1).replace(/\.0$/, '')} hr/s`;
+  if (spd < 31557600) return `${(spd / 86400).toFixed(1).replace(/\.0$/, '')} d/s`;
+  return `${(spd / 31557600).toFixed(2).replace(/\.00$/, '')} yr/s`;
+}
+
+function mapSolarRadiusAU(rAu) {
+  return 3.0 + 7.2 * Math.pow(Math.max(0.05, rAu), 0.54);
+}
+
+function rebuildMoonOrbit(sys) {
+  const si = IDX.sun, ei = IDX.earth, mi = IDX.moon;
+  // Earth's heliocentric angular momentum normal hE -> defines Ecliptic plane orientation
+  const exE = sys.x[ei] - sys.x[si], eyE = sys.y[ei] - sys.y[si], ezE = sys.z[ei] - sys.z[si];
+  const evx = sys.vx[ei] - sys.vx[si], evy = sys.vy[ei] - sys.vy[si], evz = sys.vz[ei] - sys.vz[si];
+  const hE = icrfToThree(eyE * evz - ezE * evy, ezE * evx - exE * evz, exE * evy - eyE * evx).normalize();
+  eclipticGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), hE);
+
+  // Instantaneous Earth-Moon Keplerian orbit
+  const rx = sys.x[mi] - sys.x[ei], ry = sys.y[mi] - sys.y[ei], rz = sys.z[mi] - sys.z[ei];
+  const vx = sys.vx[mi] - sys.vx[ei], vy = sys.vy[mi] - sys.vy[ei], vz = sys.vz[mi] - sys.vz[ei];
+  const r = Math.hypot(rx, ry, rz);
+  const muEM = sys.gm[ei] + sys.gm[mi];
+  const v2 = vx * vx + vy * vy + vz * vz;
+  const rd = rx * vx + ry * vy + rz * vz;
+
+  const c1 = v2 - muEM / r;
+  const ex = (c1 * rx - rd * vx) / muEM;
+  const ey = (c1 * ry - rd * vy) / muEM;
+  const ez = (c1 * rz - rd * vz) / muEM;
+  const e = Math.hypot(ex, ey, ez);
+
+  const hx = ry * vz - rz * vy;
+  const hy = rz * vx - rx * vz;
+  const hz = rx * vy - ry * vx;
+  const h = Math.hypot(hx, hy, hz);
+  const p = (h * h) / muEM;
+
+  if (!Number.isFinite(p) || !Number.isFinite(e) || e >= 0.92 || r > 1200000) {
+    moonOrbitRing.visible = false;
+    nodeAscMesh.visible = false;
+    nodeDescMesh.visible = false;
+    return;
+  }
+
+  const ux = rx / r, uy = ry / r, uz = rz / r;
+  const hnx = hx / h, hny = hy / h, hnz = hz / h;
+  const wx = hny * uz - hnz * uy;
+  const wy = hnz * ux - hnx * uz;
+  const wz = hnx * uy - hny * ux;
+
+  const nu0 = Math.atan2((rd * h) / (muEM * r), p / r - 1);
+  const pts = [];
+  const heights = [];
+  for (let k = 0; k <= 128; k++) {
+    const dnu = (k / 128) * Math.PI * 2;
+    const radKm = p / Math.max(0.08, 1 + e * Math.cos(nu0 + dnu));
+    const pxKm = radKm * (Math.cos(dnu) * ux + Math.sin(dnu) * wx);
+    const pyKm = radKm * (Math.cos(dnu) * uy + Math.sin(dnu) * wy);
+    const pzKm = radKm * (Math.cos(dnu) * uz + Math.sin(dnu) * wz);
+    const v3 = icrfToThree(pxKm / EARTH_UNIT_KM, pyKm / EARTH_UNIT_KM, pzKm / EARTH_UNIT_KM);
+    pts.push(v3);
+    heights.push(v3.dot(hE));
+  }
+
+  moonOrbitRing.geometry.dispose();
+  moonOrbitRing.geometry = new THREE.BufferGeometry().setFromPoints(pts);
+
+  // Locate Ascending & Descending Nodes where Moon's 5.14° orbit pierces Earth's Ecliptic Plane
+  nodeAscMesh.visible = false;
+  nodeDescMesh.visible = false;
+  for (let k = 0; k < 128; k++) {
+    const h0 = heights[k], h1 = heights[k + 1];
+    if ((h0 <= 0 && h1 > 0) || (h0 >= 0 && h1 < 0)) {
+      const t = Math.abs(h0) / (Math.abs(h0) + Math.abs(h1) + 1e-12);
+      const nodePos = pts[k].clone().lerp(pts[k + 1], t);
+      if (h1 > h0) {
+        nodeAscMesh.position.copy(nodePos);
+        nodeAscMesh.visible = true;
+      } else {
+        nodeDescMesh.position.copy(nodePos);
+        nodeDescMesh.visible = true;
+      }
+    }
+  }
+}
+
+function rebuildPlanetOrbits(sys) {
+  const muSun = NASA_BODIES[IDX.sun].gm;
+  const sIdx = IDX.sun;
+  const sx = sys.x[sIdx], sy = sys.y[sIdx], sz = sys.z[sIdx];
+  const svx = sys.vx[sIdx], svy = sys.vy[sIdx], svz = sys.vz[sIdx];
+
+  for (const pm of PLANET_META) {
+    const idx = IDX[pm.key];
+    const rx = sys.x[idx] - sx, ry = sys.y[idx] - sy, rz = sys.z[idx] - sz;
+    const vx = sys.vx[idx] - svx, vy = sys.vy[idx] - svy, vz = sys.vz[idx] - svz;
+    const r = Math.hypot(rx, ry, rz);
+    const v2 = vx * vx + vy * vy + vz * vz;
+    const rd = (rx * vx + ry * vy + rz * vz);
+
+    // Eccentricity vector e = ((v2 - mu/r)*rVec - (r.v)*vVec) / mu
+    const c1 = v2 - muSun / r;
+    const ex = (c1 * rx - rd * vx) / muSun;
+    const ey = (c1 * ry - rd * vy) / muSun;
+    const ez = (c1 * rz - rd * vz) / muSun;
+    const e = Math.hypot(ex, ey, ez);
+
+    // Angular momentum h = r x v
+    const hx = ry * vz - rz * vy;
+    const hy = rz * vx - rx * vz;
+    const hz = rx * vy - ry * vx;
+    const h = Math.hypot(hx, hy, hz);
+    const p = (h * h) / muSun;
+
+    // Basis vectors in orbital plane: u = r_hat, w = h_hat x u
+    const ux = rx / r, uy = ry / r, uz = rz / r;
+    const hnx = hx / h, hny = hy / h, hnz = hz / h;
+    const wx = hny * uz - hnz * uy;
+    const wy = hnz * ux - hnx * uz;
+    const wz = hnx * uy - hny * ux;
+
+    // True anomaly offset via cos(nu) = (p/r - 1)/e
+    const points = [];
+    const nu0 = Math.atan2(rd * h / (muSun * r), p / r - 1);
+    for (let k = 0; k <= 128; k++) {
+      const th = (k / 128) * Math.PI * 2;
+      const dnu = th;
+      const radKm = p / Math.max(0.1, 1 + e * Math.cos(nu0 + dnu));
+      const pxKm = radKm * (Math.cos(dnu) * ux + Math.sin(dnu) * wx);
+      const pyKm = radKm * (Math.cos(dnu) * uy + Math.sin(dnu) * wy);
+      const pzKm = radKm * (Math.cos(dnu) * uz + Math.sin(dnu) * wz);
+      // Convert ICRF (X,Y,Z) to Three.js (X, Z, -Y) so ecliptic sits nicely near horizontal XZ plane
+      const rAu = Math.hypot(pxKm, pyKm, pzKm) / KM_PER_AU;
+      const sc = mapSolarRadiusAU(rAu) / Math.max(1e-6, Math.hypot(pxKm, pyKm, pzKm));
+      points.push(new THREE.Vector3(pxKm * sc, pzKm * sc, -pyKm * sc));
+    }
+    planetRings[pm.key].geometry.dispose();
+    planetRings[pm.key].geometry = new THREE.BufferGeometry().setFromPoints(points);
+  }
+  rebuildMoonOrbit(sys);
+}
+
+function icrfToThree(x, y, z) {
+  return new THREE.Vector3(x, z, -y);
+}
+
+function updateTrailGeometry(lineObj, ptsArr, newPt) {
+  ptsArr.push(newPt.clone());
+  if (ptsArr.length > MAX_TRAIL) ptsArr.shift();
+  const attr = lineObj.geometry.getAttribute('position');
+  for (let i = 0; i < ptsArr.length; i++) {
+    attr.setXYZ(i, ptsArr[i].x, ptsArr[i].y, ptsArr[i].z);
+  }
+  attr.needsUpdate = true;
+  lineObj.geometry.setDrawRange(0, ptsArr.length);
+}
+
+function resetVisualDefaults() {
+  earthGroup.visible = true;
+  moonMesh.material = moonMatNormal;
+  skyGroup.visible = false;
+  labelsGroup.visible = true;
+  camera.fov = 44;
+  camera.updateProjectionMatrix();
+  controls.enabled = true;
+  scene.background.setHex(0x03050b);
+  starField.material.opacity = 0.92;
+  document.getElementById('skyInfo').style.display = 'none';
+}
+
+const drawer = document.getElementById('drawer');
+const drawerToggle = document.getElementById('drawerToggle');
+function setDrawer(open) {
+  drawer.classList.toggle('collapsed', !open);
+  drawer.inert = !open;
+  drawerToggle.setAttribute('aria-expanded', String(open));
+}
+const isDetail = view => view === 'earth' || view === 'moon' || view === 'sun';
+const upAxis = new THREE.Vector3(0, 1, 0);
+const sunViews = document.getElementById('sunViews');
+const sunViewToggle = document.getElementById('sunViewToggle');
+let fromSun = false;
+let solarAzimuth = 0;
+const earthAim = new THREE.Vector3();
+const labelUp = new THREE.Vector3();
+
+function placeSunCamera() {
+  const earth = relativePosition(IDX.sun).negate();
+  const radius = mapSolarRadiusAU(earth.length() / KM_PER_AU);
+  solarAzimuth = Math.atan2(earth.x, earth.z);
+  const distance = detailDistance('sun');
+  // Put Earth below the disc in portrait, away from the telemetry panel.
+  const portrait = camera.aspect < 1.05;
+  const offset = portrait ? Math.min(.7, .38 + .32 * camera.aspect) : Math.min(.98, .73 * camera.aspect);
+  const angle = Math.atan(offset * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  const tilt = angle + Math.asin(Math.min(.98, distance / radius * Math.sin(angle)));
+  camera.position.setFromSphericalCoords(distance, Math.PI / 2 - (portrait ? -tilt : .2),
+    solarAzimuth + Math.PI + (portrait ? 0 : tilt));
+}
+
+function frameSolarHorizon() {
+  // Leave room for both bodies even at the widest Moon elongation on a phone.
+  const half = Math.max(THREE.MathUtils.degToRad(14), Math.atan(.147 / camera.aspect));
+  camera.fov = THREE.MathUtils.radToDeg(2 * half);
+  camera.updateProjectionMatrix();
+  camera.position.set(0, 1.35 / Math.cos(.185 + Math.atan(.54 * Math.tan(half))), 0);
+}
+
+function updateSunCamera(earth, moon, labels) {
+  if (fromSun) {
+    // Look out over the solar limb. The orbital model uses compressed distances.
+    camera.lookAt(earthAim.copy(earth).addScaledVector(upAxis,-.40));
+  } else {
+    // Carry the camera around the Sun with Earth, retaining manual orbit and zoom.
+    const azimuth = Math.atan2(earth.x, earth.z);
+    camera.position.applyAxisAngle(upAxis, azimuth - solarAzimuth);
+    solarAzimuth = azimuth;
+    camera.lookAt(controls.target);
+  }
+  sunLabels.visible = labels;
+  if (!labels) return;
+  labelUp.copy(upAxis).applyQuaternion(camera.quaternion);
+  const pixel = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / innerHeight;
+  earthMarker.position.copy(earth).addScaledVector(labelUp, .374 + 20 * pixel * camera.position.distanceTo(earth));
+  moonMarker.position.copy(moon).addScaledVector(labelUp, -.149 - 17 * pixel * camera.position.distanceTo(moon));
+  earthMarker.scale.set(124 * pixel, 31 * pixel, 1);
+  moonMarker.scale.set(108 * pixel, 27 * pixel, 1);
+}
+const followOffset = new THREE.Vector3();
+function relativePosition(index) {
+  const {x, y, z} = state.sim;
+  return icrfToThree(x[index]-x[IDX.earth], y[index]-y[IDX.earth], z[index]-z[IDX.earth]);
+}
+function detailDistance(view) {
+  const radius = view === 'sun' ? 1.35 : view === 'moon' ? 0.175 : 0.55;
+  const available = innerWidth <= 1060 ? innerHeight - 358 : innerWidth - 800;
+  const fraction = Math.min(0.68, camera.aspect * 0.82, Math.max(0.36, available / innerHeight));
+  const fill = view === 'sun' ? fraction * 0.84 : fraction;
+  return radius / Math.sin(Math.atan(fill * Math.tan(THREE.MathUtils.degToRad(camera.fov/2))));
+}
+function focusBody(view) {
+  if (view === 'sun') {
+    controls.target.set(0,0,0);
+    placeSunCamera();
+    controls.minDistance = 2.4;
+    controls.maxDistance = 90;
+    return;
+  }
+  const lunar = view === 'moon';
+  const sunlight = relativePosition(IDX.sun).normalize();
+  const moon = relativePosition(IDX.moon).divideScalar(EARTH_UNIT_KM).clampLength(0, 85);
+  let direction = sunlight.clone().applyAxisAngle(upAxis, -0.99);
+  if (!lunar && (state.preset === 'eclipse_aug2027' || state.preset === 'eclipse_feb2027')) {
+    direction = sunlight.clone().applyAxisAngle(upAxis, -0.45);
+    direction.y += 0.14;
+  } else {
+    // Include the companion in the background when this also gives a lit face.
+    const pair = moon.clone().normalize().multiplyScalar(lunar ? 1 : -1);
+    const turn = Math.min(0.45, camera.aspect * 0.34);
+    const a = pair.clone().applyAxisAngle(upAxis, turn);
+    const b = pair.clone().applyAxisAngle(upAxis, -turn);
+    const near = a.dot(sunlight) > b.dot(sunlight) ? a : b;
+    if (near.dot(sunlight) > 0.36 && near.dot(sunlight) < 0.9) direction.copy(near);
+    direction.y += camera.aspect < 0.74 ? 0.24 : 0.12;
+  }
+  controls.target.set(0, 0, 0);
+  if (lunar) controls.target.copy(moon);
+  camera.position.copy(controls.target).addScaledVector(direction.normalize(), detailDistance(view));
+  controls.minDistance = lunar ? 0.24 : 0.68;
+  controls.maxDistance = 120;
+}
+
+function setCameraView(view, lookFromSun = false) {
+  const prevView = state.camView;
+  state.camView = view;
+  fromSun = view === 'sun' && lookFromSun;
+  sunViews.hidden = view !== 'sun' || state.mode !== 'nasa';
+  sunViewToggle.textContent = fromSun ? 'Back to Sun' : 'View Earth from Sun';
+  sunLabels.visible = false;
+  document.querySelectorAll('[data-cam]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.cam === view);
+  });
+
+  if (prevView !== view) {
+    moonTrailPts.length = 0;
+    moonTrailLine.geometry.setDrawRange(0, 0);
+  }
+
+  if (state.mode === 'chaos') {
+    resetVisualDefaults();
+    return;
+  }
+
+  document.body.classList.toggle('detail', isDetail(view));
+  controls.enablePan = !isDetail(view);
+  if (view === 'sun' || innerWidth <= 1060 || (view !== 'sky' && innerWidth < innerHeight * 1.18 + 770)) setDrawer(false);
+  if (view === 'sky') {
+    controls.enabled = false;
+    camera.position.set(0, 0, 0);
+    camera.fov = state.skyFov;
+    camera.updateProjectionMatrix();
+    document.getElementById('skyInfo').style.display = 'block';
+    return;
+  }
+
+  resetVisualDefaults();
+
+  if (fromSun) {
+    controls.enabled = false;
+    frameSolarHorizon();
+    return;
+  }
+  if (isDetail(view)) {
+    focusBody(view);
+  } else if (view === 'orbit') {
+    controls.target.set(0, 0, 0);
+    camera.position.set(11.0, 5.2, 11.8).multiplyScalar(Math.max(1, 1.4/camera.aspect));
+    controls.minDistance = 1.1;
+    controls.maxDistance = 120;
+  } else if (view === 'solar') {
+    controls.target.set(0, 0, 0);
+    camera.position.set(0, 22, 28);
+    controls.minDistance = 3;
+    controls.maxDistance = 260;
+  } else if (view === 'shadow') {
+    // Frame both Earth and Moon cleanly with dark shadow cone spanning the scene
+    const emVis = relativePosition(IDX.moon).divideScalar(EARTH_UNIT_KM).clampLength(0, 85);
+    const dir = emVis.clone().normalize();
+    const side = new THREE.Vector3(-dir.z, 0.35, dir.x).normalize();
+    controls.target.copy(emVis).multiplyScalar(0.5);
+    const distance = (emVis.length()/2 + 0.9) / (Math.min(1.4, camera.aspect) * 0.36);
+    camera.position.copy(controls.target).addScaledVector(side, distance);
+    controls.minDistance = 0.8;
+    controls.maxDistance = Math.max(40, distance * 1.5);
+  }
+  controls.update();
+}
+
+function setSpeed(spd, syncClock = false) {
+  state.speed = spd;
+  state.liveSync = syncClock && spd === 1 && !state.reverse;
+  document.querySelectorAll('[data-speed]').forEach((b) => {
+    b.classList.toggle('active', Number(b.dataset.speed) === spd);
+  });
+  const slider = document.getElementById('speedSlider');
+  const readout = document.getElementById('speedReadout');
+  if (slider) {
+    slider.value = spd <= 1 ? '0' : Math.min(7.98, Math.log10(spd)).toFixed(2);
+  }
+  if (readout) {
+    readout.textContent = formatSpeedLabel(spd);
+  }
+}
+
+function loadPreset(presetKey) {
+  state.preset = presetKey;
+  state.reverse = false;
+  state.nudgeApplied = false;
+  state.skyObserver = null;
+  state.skyPeakIso = null;
+  state.anchorIdx = -1;
+  document.getElementById('btnReverse').classList.remove('warn-active');
+  document.querySelectorAll('[data-preset]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.preset === presetKey);
+  });
+
+  moonTrailPts.length = 0;
+  moonTrailLine.geometry.setDrawRange(0, 0);
+  chaosTrails.forEach((t) => {
+    t.pts.length = 0;
+    t.line.geometry.setDrawRange(0, 0);
+  });
+
+  const btnNudge = document.getElementById('btnNudge');
+  const titleEl = document.getElementById('sceneTitle');
+  const subEl = document.getElementById('sceneSub');
+
+  if (
+    presetKey === 'live' ||
+    presetKey === 'solar_fast' ||
+    presetKey === 'eclipse_feb2027' ||
+    presetKey === 'eclipse_aug2027' ||
+    presetKey === 'hill_break'
+  ) {
+    state.mode = 'nasa';
+    document.body.classList.remove('chaos');
+    nasaGroup.visible = true;
+    chaosGroup.visible = false;
+    btnNudge.disabled = true;
+    document.querySelector('.eyebrow').textContent = 'NULLARIUM · NASA DE441';
+    document.getElementById('ephemTitle').textContent = 'Precision Ephemeris';
+    document.getElementById('nasaEphem').style.display = 'block';
+    document.getElementById('chaosEphem').style.display = 'none';
+
+    let targetSimSec = 0;
+    let initSpeed = 1;
+    let liveSync = false;
+    let cam = state.camView;
+
+    if (presetKey === 'live') {
+      targetSimSec = Math.max(0, (Date.now() - EPOCH_UTC_MS) / 1000);
+      initSpeed = 1;
+      liveSync = true;
+      document.getElementById('togHill').checked = false;
+      titleEl.textContent = 'Real-Time Solar System & Eclipses';
+      subEl.textContent = 'NASA JPL 10-body system + Earth J2, re-anchored to NASA Horizons every 30 days and synced to your clock.';
+      if (cam === 'shadow' || cam === 'sky') cam = 'earth';
+    } else if (presetKey === 'solar_fast') {
+      targetSimSec = Math.max(0, (Date.now() - EPOCH_UTC_MS) / 1000);
+      initSpeed = 7776000; // 90 d/s (~4s per Earth orbit!)
+      cam = 'solar';
+      document.getElementById('togHill').checked = false;
+      titleEl.textContent = 'Hyper Solar Orbit (90 d/s)';
+      subEl.textContent = 'All 8 planets zipping along NASA orbits with corkscrew Moon trail.';
+    } else if (presetKey === 'eclipse_feb2027') {
+      state.skyPeakIso = '2027-02-06T15:59:38Z';
+      state.skyObserver = computePeakObserverICRF(NASA_BODIES, state.skyPeakIso);
+      targetSimSec = (Date.parse('2027-02-06T15:57:30Z') - EPOCH_UTC_MS) / 1000;
+      initSpeed = 60;
+      cam = 'shadow';
+      document.getElementById('togHill').checked = false;
+      titleEl.textContent = 'Feb 6, 2027 — Annular Solar Eclipse';
+      subEl.textContent = 'Ring of Fire peak at 15:59:38 UTC. Click 🔭 Sky for telephoto view!';
+    } else if (presetKey === 'eclipse_aug2027') {
+      state.skyPeakIso = '2027-08-02T10:06:39Z';
+      state.skyObserver = computePeakObserverICRF(NASA_BODIES, state.skyPeakIso);
+      targetSimSec = (Date.parse('2027-08-02T10:03:00Z') - EPOCH_UTC_MS) / 1000;
+      initSpeed = 60;
+      cam = 'shadow';
+      document.getElementById('togHill').checked = false;
+      titleEl.textContent = 'Aug 2, 2027 — Total Solar Eclipse';
+      subEl.textContent = 'Totality peak at 10:06:39 UTC (~6m 23s max). Click 🔭 Sky for crescent → Diamond Ring!';
+    } else if (presetKey === 'hill_break') {
+      const bodies = NASA_BODIES.map((b) => ({ ...b, pos: [...b.pos], vel: [...b.vel] }));
+      const e = bodies[IDX.earth];
+      const m = bodies[IDX.moon];
+      for (let k = 0; k < 3; k++) {
+        m.pos[k] = e.pos[k] + (m.pos[k] - e.pos[k]) * 2.0;
+        m.vel[k] = e.vel[k] + (m.vel[k] - e.vel[k]) / Math.SQRT2;
+      }
+      state.sim = new NBodySystem(bodies, nasaOpts());
+      initSpeed = 604800;
+      cam = 'orbit';
+      document.getElementById('togHill').checked = true;
+      titleEl.textContent = 'Hill Sphere Breakdown (Moon at 2.0×)';
+      subEl.textContent = 'Moon moved to 771,000 km (~51% of Hill Sphere). Solar tides tear it free in ~118 days.';
+      rebuildPlanetOrbits(state.sim);
+      setSpeed(initSpeed, false);
+      setCameraView(cam);
+      return;
+    }
+
+    state.sim = nasaSystemAt(targetSimSec);
+    state.anchorIdx = usesAnchors() ? nearestAnchorIndex(targetSimSec) : -1;
+    rebuildPlanetOrbits(state.sim);
+    setSpeed(initSpeed, liveSync);
+    setCameraView(cam);
+  } else if (presetKey === 'three_suns' || presetKey === 'figure8') {
+    state.mode = 'chaos';
+    document.body.classList.add('chaos');
+    sunViews.hidden = true;
+    fromSun = false;
+    document.body.classList.remove('detail');
+    controls.enablePan = true;
+    resetVisualDefaults();
+    nasaGroup.visible = false;
+    chaosGroup.visible = true;
+    document.querySelector('.eyebrow').textContent = 'NULLARIUM · 3-BODY PHYSICS';
+    document.getElementById('ephemTitle').textContent = '3-Body Physics';
+    document.getElementById('nasaEphem').style.display = 'none';
+    document.getElementById('chaosEphem').style.display = 'block';
+
+    if (presetKey === 'three_suns') {
+      btnNudge.disabled = true;
+      state.sim = new NBodySystem([
+        { key: 's1', gm: 1, pos: [0.55, 0.0, 0.0], vel: [0.0, 0.72, 0.14] },
+        { key: 's2', gm: 1, pos: [-0.55, 0.0, 0.0], vel: [0.0, -0.72, -0.14] },
+        { key: 's3', gm: 1, pos: [0.0, 1.38, 0.25], vel: [-0.62, 0.0, 0.08] },
+      ], { softening: 0.015 });
+      titleEl.textContent = '3-Body Chaos — Three Suns (1:1:1)';
+      subEl.textContent = 'Equal-mass triple star system. Gravitational slingshots make long-term prediction impossible.';
+    } else {
+      btnNudge.disabled = false;
+      state.sim = new NBodySystem(FIGURE8_IC.bodies);
+      titleEl.textContent = 'Eternal Figure-8 3-Body Orbit';
+      subEl.textContent = 'Rare periodic choreography discovered by Moore (1993) & Chenciner–Montgomery (2000).';
+    }
+
+    controls.target.set(0, 0, 0);
+    camera.position.set(0, 3.6, 5.2);
+    controls.minDistance = 1.2;
+    controls.maxDistance = 40;
+    controls.update();
+    setSpeed(1, false);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// UI Event Bindings
+// ---------------------------------------------------------------------------
+drawerToggle.addEventListener('click', () => {
+  setDrawer(drawer.classList.contains('collapsed'));
+});
+
+document.querySelectorAll('[data-preset]').forEach((btn) => {
+  btn.addEventListener('click', () => loadPreset(btn.dataset.preset));
+});
+
+document.querySelectorAll('[data-cam]').forEach((btn) => {
+  btn.addEventListener('click', () => setCameraView(btn.dataset.cam));
+});
+sunViewToggle.addEventListener('click', () => setCameraView('sun', !fromSun));
+
+document.querySelectorAll('[data-speed]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const spd = Number(btn.dataset.speed);
+    setSpeed(spd, state.preset === 'live' && spd === 1);
+  });
+});
+
+document.getElementById('speedSlider').addEventListener('input', (e) => {
+  const val = parseFloat(e.target.value);
+  const spd = val <= 0.02 ? 1 : Math.round(Math.pow(10, val));
+  setSpeed(spd, state.preset === 'live' && spd === 1);
+});
+
+canvas.addEventListener('wheel', (e) => {
+  if (state.camView !== 'sky') return;
+  e.preventDefault();
+  state.skyFov = Math.max(1.2, Math.min(10.0, state.skyFov * (e.deltaY > 0 ? 1.12 : 0.89)));
+  camera.fov = state.skyFov;
+  camera.updateProjectionMatrix();
+}, { passive: false });
+
+document.getElementById('btnReverse').addEventListener('click', (e) => {
+  state.reverse = !state.reverse;
+  state.liveSync = false;
+  e.currentTarget.classList.toggle('warn-active', state.reverse);
+});
+
+document.getElementById('btnNudge').addEventListener('click', () => {
+  if (state.preset !== 'figure8' || !state.sim) return;
+  state.sim.vx[2] *= 1.02;
+  state.sim.vy[2] *= 1.02;
+  state.nudgeApplied = true;
+  document.getElementById('sceneSub').textContent = 'Velocity perturbed by +2% — symmetry shattered; chaotic breakup underway!';
+});
+
+// ---------------------------------------------------------------------------
+// Main Animation & Render Loop
+// ---------------------------------------------------------------------------
+let lastFrameMs = performance.now();
+
+function stepSimulation(realDt) {
+  const sys = state.sim;
+  if (!sys) return;
+
+  if (state.mode === 'nasa') {
+    if (state.liveSync) {
+      const wantSimSec = (Date.now() - EPOCH_UTC_MS) / 1000;
+      const diff = wantSimSec - sys.time;
+      if (Math.abs(diff) > 1e-4) {
+        const sign = diff >= 0 ? 1 : -1;
+        let rem = Math.abs(diff);
+        while (rem > 60) {
+          sys.stepYoshida4(sign * 60);
+          rem -= 60;
+        }
+        if (rem > 1e-5) sys.stepYoshida4(sign * rem);
+      }
+    } else if (state.speed !== 0) {
+      const sign = state.reverse ? -1 : 1;
+      const totalStep = realDt * state.speed * sign;
+      const maxSubDt = state.speed <= 86400 ? 120 : state.speed <= 2592000 ? 900 : 3600;
+      const nSub = Math.max(1, Math.min(600, Math.ceil(Math.abs(totalStep) / maxSubDt)));
+      const subDt = totalStep / nSub;
+      for (let i = 0; i < nSub; i++) sys.stepYoshida4(subDt);
+    }
+    if (usesAnchors()) {
+      const idx = nearestAnchorIndex(sys.time);
+      if (idx !== state.anchorIdx) {
+        // Hand over to the nearer NASA anchor: restart from real data instead of drifting.
+        state.sim = nasaSystemAt(sys.time);
+        state.anchorIdx = idx;
+      }
+    }
+  } else {
+    const mult = state.speed === 0 ? 0 : state.speed === 1 ? 0.55 : Math.min(4.0, Math.log10(state.speed + 1) * 0.75);
+    if (mult > 0) {
+      const sign = state.reverse ? -1 : 1;
+      const totalStep = realDt * mult * sign;
+      const nSub = 20;
+      const subDt = totalStep / nSub;
+      for (let i = 0; i < nSub; i++) sys.stepYoshida4(subDt);
+    }
+  }
+}
+
+function updateSceneAndHud() {
+  const sys = state.sim;
+  if (!sys) return;
+
+  const showHill = document.getElementById('togHill').checked;
+  const showEcliptic = document.getElementById('togEcliptic').checked;
+  const detail = state.mode === 'nasa' && isDetail(state.camView);
+  const showLabels = !detail && document.getElementById('togLabels').checked;
+  const showTrails = document.getElementById('togTrails').checked;
+  const showCone = document.getElementById('togCone').checked;
+  const showBloom = document.getElementById('togBloom').checked;
+  bloomPass.enabled = showBloom;
+  bloomPass.strength = state.mode === 'chaos' || state.camView === 'sun' ? 0.30 : 0.48;
+
+  const scaleNote = document.getElementById('scaleNote');
+  if (scaleNote) {
+    scaleNote.style.display = state.mode === 'nasa' && state.camView !== 'sky' && state.camView !== 'sun' ? 'block' : 'none';
+  }
+
+  const badge = document.getElementById('statusBadge');
+  const statusText = document.getElementById('statusText');
+
+  if (state.mode === 'nasa') {
+    const si = IDX.sun, ei = IDX.earth, mi = IDX.moon;
+    const sx = sys.x[si], sy = sys.y[si], sz = sys.z[si];
+    const ex = sys.x[ei], ey = sys.y[ei], ez = sys.z[ei];
+    const mx = sys.x[mi], my = sys.y[mi], mz = sys.z[mi];
+    const ec = sys.eclipseGeometry(si, ei, mi, true);
+
+    const sunEarthVec = icrfToThree(sx - ex, sy - ey, sz - ez);
+    const uSE = sunEarthVec.clone().normalize();
+    const moonEarthVec = icrfToThree(mx - ex, my - ey, mz - ez);
+    const sunMoonVec = icrfToThree(mx - sx, my - sy, mz - sz);
+    const uSM = sunMoonVec.clone().normalize();
+    updateSun(state.camView, sys.time);
+
+    if (state.camView === 'sky') {
+      // Exact Telephoto Ground-Observer Sky View
+      earthGroup.visible = false;
+      solarExtrasGroup.visible = false;
+      shadowGroup.visible = false;
+      eclipticGroup.visible = false;
+      moonOrbitRing.visible = false;
+      nodeAscMesh.visible = false;
+      nodeDescMesh.visible = false;
+      eclipsePatchMesh.visible = false;
+      sightLine.visible = false;
+      moonTrailLine.visible = false;
+      labelsGroup.visible = false;
+      skyGroup.visible = true;
+
+      // Observer point on Earth's surface rotated around true Ecliptic/J2000 tilted spin axis
+      let ox, oy, oz;
+      if (state.skyObserver) {
+        const dTheta = (sys.time - state.skyObserver.tPeakSec) * ((Math.PI * 2) / SIDEREAL_DAY_SEC);
+        const cT = Math.cos(dTheta), sT = Math.sin(dTheta);
+        const [px, py, pz] = state.skyObserver.pRel;
+        const [kx, ky, kz] = EARTH_J2_ECLIPTIC.pole;
+        const kDotV = kx * px + ky * py + kz * pz;
+        const cX = ky * pz - kz * py;
+        const cY = kz * px - kx * pz;
+        const cZ = kx * py - ky * px;
+        ox = px * cT + cX * sT + kx * kDotV * (1 - cT);
+        oy = py * cT + cY * sT + ky * kDotV * (1 - cT);
+        oz = pz * cT + cZ * sT + kz * kDotV * (1 - cT);
+      } else {
+        const dES_c = Math.hypot(sx - ex, sy - ey, sz - ez);
+        ox = ((sx - ex) / dES_c) * BODY_RADII_KM.earth;
+        oy = ((sy - ey) / dES_c) * BODY_RADII_KM.earth;
+        oz = ((sz - ez) / dES_c) * BODY_RADII_KM.earth;
+      }
+      const obsX = ex + ox, obsY = ey + oy, obsZ = ez + oz;
+
+      // Light-time corrected Sun & Moon directions from ground observer
+      const dS0 = Math.hypot(sx - obsX, sy - obsY, sz - obsZ);
+      const tauS = dS0 / C_LIGHT_KMS;
+      const sxA = sx - sys.vx[si] * tauS, syA = sy - sys.vy[si] * tauS, szA = sz - sys.vz[si] * tauS;
+      const dxS = sxA - obsX, dyS = syA - obsY, dzS = szA - obsZ;
+      const dS = Math.hypot(dxS, dyS, dzS);
+      const uS = icrfToThree(dxS / dS, dyS / dS, dzS / dS);
+
+      const dM0 = Math.hypot(mx - obsX, my - obsY, mz - obsZ);
+      const tauM = dM0 / C_LIGHT_KMS;
+      const mxA = mx - sys.vx[mi] * tauM, myA = my - sys.vy[mi] * tauM, mzA = mz - sys.vz[mi] * tauM;
+      const dxM = mxA - obsX, dyM = myA - obsY, dzM = mzA - obsZ;
+      const dM = Math.hypot(dxM, dyM, dzM);
+      const uM = icrfToThree(dxM / dM, dyM / dM, dzM / dM);
+
+      const angS = Math.asin(Math.min(0.99, BODY_RADII_KM.sun / dS));
+      const angM = Math.asin(Math.min(0.99, BODY_RADII_KM.moon / dM));
+      const sepRad = Math.acos(Math.max(-1, Math.min(1, uS.dot(uM))));
+      const cov = diskOverlapFraction(angS, angM, sepRad);
+      const isTotal = angM >= angS && sepRad <= (angM - angS) * 1.005;
+      const isAnnular = angS > angM && sepRad <= (angS - angM) * 1.005;
+
+      // Position Sun at 140 units and Moon at 40 units using EXACT angular tangent ratios
+      const sunR = 140 * Math.tan(angS);
+      const sunPos = uS.clone().multiplyScalar(140);
+      sunMesh.position.copy(sunPos);
+      sunMesh.scale.setScalar(sunR);
+
+      const moonR = 40 * Math.tan(angM);
+      moonMesh.material = moonMatSky;
+      moonMesh.position.copy(uM).multiplyScalar(40);
+      moonMesh.scale.setScalar(moonR / 0.175);
+      moonMesh.lookAt(0, 0, 0);
+
+      // Dynamic Sky Darkening & Star Reveal with Totality
+      const skyDark = Math.pow(cov, 2.8);
+      const dayCol = new THREE.Color(0x134a8e);
+      const duskCol = new THREE.Color(0x091936);
+      const totCol = new THREE.Color(0x02040a);
+      const bgCol = skyDark < 0.75
+        ? dayCol.clone().lerp(duskCol, skyDark / 0.75)
+        : duskCol.clone().lerp(totCol, (skyDark - 0.75) / 0.25);
+      scene.background.copy(bgCol);
+      starField.material.opacity = 0.08 + 0.88 * Math.pow(Math.max(0, (cov - 0.88) / 0.12), 1.6);
+
+      // Partial Sun Glow fades cleanly as disk disappears; Pearly Corona blooms at Totality!
+      skySunGlowSprite.position.copy(sunPos);
+      const partialFade = Math.max(0, 1 - Math.pow(cov, 1.5));
+      skySunGlowSprite.scale.set(sunR * 4.5, sunR * 4.5, 1);
+      skySunGlowSprite.material.opacity = 0.65 * partialFade;
+
+      const totFade = isTotal ? 1.0 : Math.max(0, Math.min(1, (cov - 0.94) / 0.058));
+      coronaSprite.position.copy(sunPos);
+      coronaSprite.scale.set(sunR * 8.2, sunR * 8.2, 1);
+      coronaSprite.material.opacity = totFade * 0.95;
+
+      // Diamond Ring flashes right at the unocculted limb crescent (96.5% - 99.94%)
+      if (cov > 0.965 && cov < 0.9994 && !isAnnular) {
+        const rimDir = uS.clone().addScaledVector(uM, -uS.dot(uM));
+        if (rimDir.lengthSq() > 1e-12) {
+          rimDir.normalize();
+          diamondSprite.position.copy(sunPos).addScaledVector(rimDir, sunR * 0.96);
+          const dPeak = Math.sin(((cov - 0.965) / 0.0344) * Math.PI);
+          diamondSprite.scale.set(sunR * (2.8 + 1.8 * dPeak), sunR * (2.8 + 1.8 * dPeak), 1);
+          diamondSprite.material.opacity = Math.min(1.0, dPeak * 1.15);
+        } else {
+          diamondSprite.material.opacity = 0;
+        }
+      } else {
+        diamondSprite.material.opacity = 0;
+      }
+
+      // Aim telescope straight at the Sun!
+      camera.position.set(0, 0, 0);
+      camera.lookAt(sunPos);
+
+      // Update Sky Cam HUD Telemetry
+      const currentUtcMs = EPOCH_UTC_MS + sys.time * 1000;
+      const moonDeg = THREE.MathUtils.radToDeg(angM * 2);
+      const sunDeg = THREE.MathUtils.radToDeg(angS * 2);
+      document.getElementById('kUtc').textContent = 'UTC Clock';
+      document.getElementById('mUtc').textContent = formatUtc(currentUtcMs);
+      document.getElementById('kDist').textContent = 'Earth–Moon';
+      document.getElementById('mMoonDist').textContent = `${Math.round(ec.dEMKm).toLocaleString()} km`;
+      document.getElementById('kAlign').textContent = 'Disk Diameters';
+      document.getElementById('mGamma').textContent = `☾${moonDeg.toFixed(3)}° / ☀${sunDeg.toFixed(3)}°`;
+      document.getElementById('mDrift').textContent = sys.relativeEnergyDrift().toExponential(2);
+      document.getElementById('tJd').textContent = (NASA_EPOCH_2026.epochJDTDB + sys.time / 86400).toFixed(5);
+      document.getElementById('tSunDist').textContent = `${(dS / 1e6).toFixed(3)} M km`;
+      document.getElementById('tUmbra').textContent = ec.onShadowSide ? `${ec.umbraRadiusKm.toFixed(1)} km` : 'No contact';
+      document.getElementById('tSep').textContent = `${THREE.MathUtils.radToDeg(sepRad).toFixed(4)}°`;
+
+      const skyModeTag = isTotal ? 'TOTALITY · CORONA VISIBLE' : isAnnular ? 'ANNULAR RING OF FIRE' : `${(cov * 100).toFixed(1)}% SOLAR COVERAGE`;
+      document.getElementById('skyInfo').textContent = `🔭 ${skyModeTag} · FOV ${state.skyFov.toFixed(1)}° (Scroll to zoom)`;
+
+      badge.className = '';
+      if (isTotal) {
+        badge.classList.add('eclipse');
+        statusText.textContent = `SKY CAM · TOTALITY (100.0%)`;
+      } else if (isAnnular) {
+        badge.classList.add('warn');
+        statusText.textContent = `SKY CAM · ANNULAR RING (${(cov * 100).toFixed(1)}%)`;
+      } else if (cov > 0.005) {
+        badge.classList.add('eclipse');
+        statusText.textContent = `SKY CAM · PARTIAL ${(cov * 100).toFixed(1)}%`;
+      } else {
+        statusText.textContent = `SKY CAM · CLEAR SUN`;
+      }
+      return;
+    }
+
+    // Standard 3D views share one set of surface maps and the orbital clock.
+    updateEarthSurface(uSE, sys.time);
+    earthGroup.visible = true;
+    moonMesh.material = moonMatNormal;
+    skyGroup.visible = false;
+    labelsGroup.visible = showLabels;
+
+    if (state.camView === 'solar' || state.camView === 'sun') {
+      solarExtrasGroup.visible = state.camView === 'solar';
+      hillGroup.visible = false;
+      eclipticGroup.visible = false;
+      moonOrbitRing.visible = false;
+      nodeAscMesh.visible = false;
+      nodeDescMesh.visible = false;
+      shadowGroup.visible = false;
+      eclipsePatchMesh.visible = false;
+      if (earthShader?.eclipseSpot) earthShader.eclipseSpot.value.w = 0;
+      sightLine.visible = false;
+
+      sunMesh.position.set(0, 0, 0);
+      sunMesh.scale.setScalar(1.35);
+      sunPointLight.position.set(0, 0, 0);
+      sunDirLight.position.copy(uSE).multiplyScalar(80);
+      sunDirLight.intensity = detail ? 2.6 : 0.25;
+      sunPointLight.intensity = detail ? 0 : 3.2;
+
+      if (showLabels) {
+        bodyLabels.sun.visible = true;
+        bodyLabels.sun.position.set(0, 1.9, 0);
+        bodyLabels.sun.scale.set(2.2, 0.55, 1);
+      }
+
+      for (const pm of PLANET_META) {
+        const idx = IDX[pm.key];
+        const vKm = icrfToThree(sys.x[idx] - sx, sys.y[idx] - sy, sys.z[idx] - sz);
+        const rAu = vKm.length() / KM_PER_AU;
+        const sc = mapSolarRadiusAU(rAu) / Math.max(1e-6, vKm.length());
+        const pVis = vKm.multiplyScalar(sc);
+        if (pm.key === 'earth') {
+          earthGroup.position.copy(pVis);
+          earthGroup.scale.setScalar(0.68);
+          solarMoonRing.position.copy(pVis);
+          const mDir = moonEarthVec.clone().normalize();
+          const moonSolarPos = pVis.clone().addScaledVector(mDir, 1.15);
+          moonMesh.position.copy(moonSolarPos);
+          moonMesh.scale.setScalar(0.85);
+          moonMesh.lookAt(pVis);
+          if (state.camView === 'sun') {
+            updateSunCamera(pVis, moonSolarPos, document.getElementById('togLabels').checked);
+          }
+
+          if (showLabels) {
+            bodyLabels.earth.visible = true;
+            bodyLabels.earth.position.copy(pVis).add(new THREE.Vector3(0, 1.1, 0));
+            bodyLabels.moon.visible = true;
+            bodyLabels.moon.position.copy(moonSolarPos).add(new THREE.Vector3(0, 0.65, 0));
+            bodyLabels.moon.scale.set(1.6, 0.4, 1);
+          }
+
+          // Helical corkscrew Moon trail weaving around Earth's Solar orbit
+          moonTrailLine.visible = showTrails && !detail;
+          if (moonTrailLine.visible && (state.speed !== 0 || moonTrailPts.length === 0)) {
+            const last = moonTrailPts[moonTrailPts.length - 1];
+            if (!last || last.distanceTo(moonSolarPos) > 0.08) {
+              updateTrailGeometry(moonTrailLine, moonTrailPts, moonSolarPos);
+            }
+          }
+        } else {
+          planetMeshes[pm.key].position.copy(pVis);
+          if (showLabels) {
+            bodyLabels[pm.key].visible = true;
+            bodyLabels[pm.key].position.copy(pVis).add(new THREE.Vector3(0, pm.radius + 0.65, 0));
+            bodyLabels[pm.key].scale.set(2.1, 0.52, 1);
+          }
+        }
+      }
+      solarExtrasGroup.children.forEach((child) => {
+        if (child.isLine) child.visible = showTrails && !detail;
+      });
+    } else {
+      // Earth-Moon & Eclipse Shadow views
+      solarExtrasGroup.visible = false;
+      earthGroup.position.set(0, 0, 0);
+      earthGroup.scale.setScalar(1);
+
+      sunMesh.position.copy(uSE).multiplyScalar(140);
+      sunMesh.scale.setScalar(5.8);
+      sunDirLight.position.copy(uSE).multiplyScalar(80);
+      sunDirLight.target.position.set(0, 0, 0);
+      sunDirLight.target.updateMatrixWorld();
+      sunDirLight.intensity = 3.2;
+      sunPointLight.intensity = 0;
+
+      const rawDistUnits = moonEarthVec.length() / EARTH_UNIT_KM;
+      const clampedUnits = Math.min(85, rawDistUnits);
+      const mVisPos = moonEarthVec.clone().normalize().multiplyScalar(clampedUnits);
+      moonMesh.position.copy(mVisPos);
+      moonMesh.scale.setScalar(1);
+      moonMesh.lookAt(0, 0, 0);
+      if (state.camView === 'moon') {
+        // Translate both ends of the view, preserving user rotation and zoom.
+        followOffset.subVectors(mVisPos, controls.target);
+        camera.position.add(followOffset);
+        controls.target.copy(mVisPos);
+      }
+
+      // Ecliptic Disc & 5.14° Moon Orbit Ring (visible cleanly in Earth-Moon mode)
+      const showEc = showEcliptic && state.camView === 'orbit' && rawDistUnits < 24;
+      eclipticGroup.visible = showEc;
+      if (!detail && rawDistUnits < 24 && showEcliptic) {
+        moonOrbitRing.visible = true;
+      } else {
+        moonOrbitRing.visible = false;
+        nodeAscMesh.visible = false;
+        nodeDescMesh.visible = false;
+      }
+      if (!showEc) {
+        nodeAscMesh.visible = false;
+        nodeDescMesh.visible = false;
+      }
+
+      // Labels for Earth & Moon only in earth/shadow views
+      if (showLabels) {
+        for (const pm of PLANET_META) {
+          bodyLabels[pm.key].visible = pm.key === 'earth';
+        }
+        bodyLabels.sun.visible = false;
+        bodyLabels.earth.position.set(0, state.camView === 'shadow' ? -0.95 : 1.0, 0);
+        bodyLabels.earth.scale.set(2.0, 0.5, 1);
+        bodyLabels.moon.visible = true;
+        bodyLabels.moon.position.copy(mVisPos).add(new THREE.Vector3(0, state.camView === 'shadow' ? -0.55 : 0.55, 0));
+        bodyLabels.moon.scale.set(1.8, 0.45, 1);
+      }
+
+      hillGroup.visible = showHill && !detail;
+
+      moonTrailLine.visible = showTrails && !detail;
+      if (showTrails && rawDistUnits < 85 && (state.speed !== 0 || moonTrailPts.length === 0)) {
+        const last = moonTrailPts[moonTrailPts.length - 1];
+        if (!last || last.distanceTo(mVisPos) > 0.14) {
+          updateTrailGeometry(moonTrailLine, moonTrailPts, mVisPos);
+        }
+      }
+
+      sightLine.visible = !detail && showTrails && ec.onShadowSide && ec.sepDeg < 12;
+      if (sightLine.visible) {
+        const posAttr = sightLine.geometry.getAttribute('position');
+        posAttr.setXYZ(0, 0, 0, 0);
+        posAttr.setXYZ(1, uSE.x * 26, uSE.y * 26, uSE.z * 26);
+        posAttr.needsUpdate = true;
+      }
+
+      const nearAlignment = ec.onShadowSide && ec.sepDeg < 10;
+      shadowGroup.visible = !detail && showCone && nearAlignment && rawDistUnits < 24;
+      if (shadowGroup.visible) {
+        shadowGroup.position.copy(mVisPos);
+        // Terminate shadow cone cleanly at Earth's sunlit surface
+        const coneLen = ec.gamma <= 1.0 ? Math.max(0.2, rawDistUnits - 0.50) : rawDistUnits + 0.35;
+        shadowGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), uSM);
+        umbraCone.scale.set(1, coneLen, 1);
+        penumbraCone.scale.set(1, coneLen, 1);
+        umbraCone.material.color.setHex(ec.type === 'ANNULAR' ? 0x161426 : 0x03050a);
+      }
+
+      if (showCone && ec.onShadowSide && ec.gamma <= 1.25 && rawDistUnits < 24) {
+        const projOnSE = mVisPos.dot(uSE);
+        const perp = mVisPos.clone().addScaledVector(uSE, -projOnSE);
+        const perpUnit = perp.lengthSq() > 1e-10 ? perp.normalize() : new THREE.Vector3(0, 1, 0);
+        const offsetR = Math.min(0.46, ec.gamma * 0.45);
+        const normalOnEarth = uSE.clone().addScaledVector(perpUnit, offsetR).normalize();
+        const ecStrength = ec.type === 'TOTAL' ? 1.0 : ec.type === 'ANNULAR' ? 0.72 : 0.48;
+        if (earthShader?.eclipseSpot) {
+          earthShader.eclipseSpot.value.set(normalOnEarth.x, normalOnEarth.y, normalOnEarth.z, ecStrength);
+          eclipsePatchMesh.visible = false;
+        } else {
+          eclipsePatchMesh.visible = true;
+          eclipsePatchMesh.position.copy(normalOnEarth).multiplyScalar(0.556);
+          eclipsePatchMesh.lookAt(normalOnEarth.clone().multiplyScalar(2));
+          const spotScale = ec.type === 'TOTAL' ? 0.95 : ec.type === 'ANNULAR' ? 0.78 : 0.65;
+          eclipsePatchMesh.scale.setScalar(spotScale);
+          eclipsePatchMesh.material.opacity = ec.type === 'PARTIAL' ? 0.55 : 0.92;
+        }
+      } else {
+        eclipsePatchMesh.visible = false;
+        if (earthShader?.eclipseSpot) earthShader.eclipseSpot.value.w = 0;
+      }
+    }
+
+    // Update NASA Telemetry HUD
+    const currentUtcMs = EPOCH_UTC_MS + sys.time * 1000;
+    document.getElementById('kUtc').textContent = 'UTC Clock';
+    document.getElementById('mUtc').textContent = formatUtc(currentUtcMs);
+    document.getElementById('kDist').textContent = 'Earth–Moon';
+    document.getElementById('mMoonDist').textContent = `${Math.round(ec.dEMKm).toLocaleString()} km`;
+    document.getElementById('kAlign').textContent = 'Eclipse Axis (γ)';
+    document.getElementById('mGamma').textContent = ec.onShadowSide
+      ? `γ=${ec.gamma.toFixed(3)} · ${ec.sepDeg.toFixed(2)}°`
+      : `Off-axis · ${ec.sepDeg.toFixed(0)}° Sun`;
+    document.getElementById('mDrift').textContent = sys.relativeEnergyDrift().toExponential(2);
+
+    document.getElementById('tJd').textContent = (NASA_EPOCH_2026.epochJDTDB + sys.time / 86400).toFixed(5);
+    document.getElementById('tSunDist').textContent = `${(ec.dESKm / 1e6).toFixed(3)} M km`;
+    document.getElementById('tUmbra').textContent = ec.onShadowSide ? `${ec.umbraRadiusKm.toFixed(1)} km` : 'No contact';
+    document.getElementById('tSep').textContent = `${ec.sepDeg.toFixed(3)}° (${ec.type})`;
+
+    badge.className = '';
+    if (ec.dEMKm > EARTH_HILL_KM) {
+      badge.classList.add('danger');
+      statusText.textContent = `HILL SPHERE ESCAPED · ${(ec.dEMKm / 1e6).toFixed(2)}M km`;
+    } else if (ec.type === 'TOTAL') {
+      badge.classList.add('eclipse');
+      statusText.textContent = `TOTAL SOLAR ECLIPSE · γ=${ec.gamma.toFixed(3)}`;
+    } else if (ec.type === 'ANNULAR') {
+      badge.classList.add('warn');
+      statusText.textContent = `ANNULAR ECLIPSE (RING) · γ=${ec.gamma.toFixed(3)}`;
+    } else if (ec.type === 'PARTIAL') {
+      badge.classList.add('eclipse');
+      statusText.textContent = `PARTIAL SOLAR ECLIPSE · γ=${ec.gamma.toFixed(3)}`;
+    } else if (state.liveSync) {
+      statusText.textContent = 'LIVE REAL-TIME · 1×';
+    } else if (state.speed === 0) {
+      badge.classList.add('warn');
+      statusText.textContent = 'PAUSED · INSPECTING';
+    } else {
+      statusText.textContent = `TIME WARP · ${state.reverse ? '-' : ''}${formatSpeedLabel(state.speed)}`;
+    }
+  } else {
+    // 3-Body Chaos Mode
+    let maxR = 0;
+    for (let i = 0; i < 3; i++) {
+      const v = new THREE.Vector3(sys.x[i], sys.z[i], -sys.y[i]);
+      maxR = Math.max(maxR, v.length());
+      chaosStars[i].position.copy(v);
+      chaosTrails[i].line.visible = showTrails;
+      if (showTrails && state.speed !== 0) {
+        const pts = chaosTrails[i].pts;
+        const last = pts[pts.length - 1];
+        if (!last || last.distanceTo(v) > 0.03) {
+          updateTrailGeometry(chaosTrails[i].line, pts, v);
+        }
+      }
+    }
+
+    const minPair = Math.min(sys.distanceKm(0, 1), sys.distanceKm(0, 2), sys.distanceKm(1, 2));
+    const totE = sys.totalEnergy();
+
+    document.getElementById('kUtc').textContent = state.preset === 'figure8' ? 'Orbits (T₀=6.33)' : 'Chaos Time';
+    document.getElementById('mUtc').textContent = state.preset === 'figure8'
+      ? `${(sys.time / FIGURE8_IC.period).toFixed(2)} periods`
+      : `${(sys.time / (2 * Math.PI)).toFixed(2)} yr`;
+    document.getElementById('kDist').textContent = 'Max Separation';
+    document.getElementById('mMoonDist').textContent = `${maxR.toFixed(2)} AU-eq`;
+    document.getElementById('kAlign').textContent = 'Total Energy E';
+    document.getElementById('mGamma').textContent = totE.toFixed(5);
+    document.getElementById('mDrift').textContent = sys.relativeEnergyDrift().toExponential(2);
+    document.getElementById('cMinPair').textContent = `${minPair.toFixed(3)} AU`;
+    document.getElementById('cEnergy').textContent = totE.toFixed(5);
+
+    badge.className = '';
+    if (maxR > 6.5) {
+      badge.classList.add('danger');
+      statusText.textContent = 'CHAOTIC EJECTION DETECTED';
+    } else if (state.preset === 'figure8' && !state.nudgeApplied) {
+      statusText.textContent = 'STABLE CHOREOGRAPHY · ZERO DRIFT';
+    } else {
+      badge.classList.add('warn');
+      statusText.textContent = state.nudgeApplied ? 'PERTURBED +2% · DECAYING' : '3-BODY GRAVITY DANCE';
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Ephemeris source switch & drift telemetry
+// ---------------------------------------------------------------------------
+const driftProbe = { pure: null, lastMs: 0 };
+const tdbDate = (tSec) => new Date(EPOCH_TDB_MS + tSec * 1000).toISOString().slice(0, 10);
+
+function moonGeoKm(sys) {
+  return [sys.x[IDX.moon] - sys.x[IDX.earth], sys.y[IDX.moon] - sys.y[IDX.earth], sys.z[IDX.moon] - sys.z[IDX.earth]];
+}
+
+function updateEphemTelemetry(nowMs) {
+  const sys = state.sim;
+  if (!sys || state.mode !== 'nasa' || nowMs - driftProbe.lastMs < 500) return;
+  driftProbe.lastMs = nowMs;
+  const anchorEl = document.getElementById('tAnchor');
+  const driftEl = document.getElementById('tPureDrift');
+  const noteEl = document.getElementById('tEphemNote');
+  if (state.preset === 'hill_break') {
+    anchorEl.textContent = 'off · Moon moved';
+    driftEl.textContent = '—';
+    noteEl.textContent = 'Experiment from the 2026-12-18 snapshot';
+    return;
+  }
+  const t = sys.time;
+  const a = ANCHORS[nearestAnchorIndex(t)];
+  const inRange = t >= ANCHOR_RANGE[0] && t <= ANCHOR_RANGE[1];
+  const dDays = (t - a.tSec) / 86400;
+  anchorEl.textContent = state.ephem === 'anchored'
+    ? `${tdbDate(a.tSec)} (${dDays >= 0 ? '+' : ''}${dDays.toFixed(1)} d)`
+    : 'none · 2026-12-18 only';
+
+  // Pure-Newton reference, advanced incrementally (restart from the snapshot when that is shorter).
+  if (!driftProbe.pure || Math.abs(t - driftProbe.pure.time) > Math.abs(t)) {
+    driftProbe.pure = new NBodySystem(NASA_BODIES, nasaOpts());
+  }
+  advanceSystem(driftProbe.pure, t);
+  const ref = propagateFast(a.bodies, t, nasaOpts(), a.tSec);
+  const pm = moonGeoKm(driftProbe.pure);
+  const rm = moonGeoKm(ref);
+  const dKm = Math.hypot(pm[0] - rm[0], pm[1] - rm[1], pm[2] - rm[2]);
+  const vMoon = Math.hypot(
+    ref.vx[IDX.moon] - ref.vx[IDX.earth], ref.vy[IDX.moon] - ref.vy[IDX.earth], ref.vz[IDX.moon] - ref.vz[IDX.earth],
+  );
+  driftEl.textContent = dKm < 1
+    ? `Moon ${(dKm * 1000).toFixed(0)} m`
+    : `Moon ${dKm.toFixed(1)} km (≈${(dKm / vMoon).toFixed(0)} s)`;
+  noteEl.textContent = inRange
+    ? `NASA Horizons anchors every ${ANCHOR_META.stepDays} d · 2024–2035`
+    : 'Outside 2024–2035 anchors · drifting like pure Newton';
+}
+
+document.querySelectorAll('[data-ephem]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.ephem = btn.dataset.ephem;
+    document.querySelectorAll('[data-ephem]').forEach((b) => {
+      const on = b === btn;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+    if (state.mode !== 'nasa' || state.preset === 'hill_break' || !state.sim) return;
+    const t = state.sim.time;
+    state.sim = nasaSystemAt(t);
+    state.anchorIdx = usesAnchors() ? nearestAnchorIndex(t) : -1;
+    if (state.skyPeakIso) state.skyObserver = computePeakObserverICRF(NASA_BODIES, state.skyPeakIso);
+    driftProbe.lastMs = 0;
+  });
+});
+
+function animate(nowMs) {
+  requestAnimationFrame(animate);
+  const realDt = Math.min(0.05, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
+  lastFrameMs = nowMs;
+
+  stepSimulation(realDt);
+  updateSceneAndHud();
+  updateEphemTelemetry(nowMs);
+  if (controls.enabled) controls.update();
+  composer.render();
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+  if (innerWidth <= 1060 || innerWidth < innerHeight * 1.18 + 770) setDrawer(false);
+  if (state.mode === 'nasa' && state.camView === 'sun') {
+    if (fromSun) frameSolarHorizon();
+    else placeSunCamera();
+  } else if (state.mode === 'nasa' && isDetail(state.camView)) {
+    camera.position.sub(controls.target).setLength(detailDistance(state.camView)).add(controls.target);
+  } else if (state.mode === 'nasa' && state.camView === 'shadow') {
+    setCameraView('shadow');
+  }
+});
+
+const IS_CINEMA = new URLSearchParams(location.search).has('cinema');
+if (IS_CINEMA) {
+  document.body.classList.add('cinema-mode');
+  window.__eclipseApi = {
+    THREE, scene, camera, controls, renderer, composer, bloomPass, state,
+    NASA_BODIES, IDX, EPOCH_UTC_MS, EARTH_UNIT_KM, EARTH_HILL_KM, FIGURE8_IC,
+    NBodySystem, propagateFast, nasaOpts, computePeakObserverICRF,
+    ANCHORS, nearestAnchorIndex, nasaSystemAt,
+    loadPreset, setCameraView, setSpeed, stepSimulation, updateSceneAndHud,
+    rebuildPlanetOrbits, updateTrailGeometry, icrfToThree, mapSolarRadiusAU,
+    nasaGroup, chaosGroup, earthGroup, earthMesh, moonMesh, sunMesh, skyGroup,
+    eclipticGroup, hillGroup, shadowGroup, labelsGroup, sunLabels,
+    chaosStars, chaosTrails, moonTrailPts, moonTrailLine, planetMeshes, planetRings,
+    setDrawer, setSunLabelsHidden: () => { sunLabels.visible = false; },
+    getBinaryObjects: () => ({ moonMatNormal, makeGlowSprite }),
+  };
+  await import('./cinema-director.js');
+} else {
+  // Auto-collapse drawer on mobile / narrow screens so scene stays unobstructed
+  setDrawer(innerWidth >= innerHeight * 1.18 + 770);
+
+  // Boot directly into Live Real-Time NASA DE441 clock!
+  loadPreset('live');
+  if (location.hash === '#sun' || location.hash === '#from-sun') setCameraView('sun', location.hash === '#from-sun');
+  window.addEventListener('hashchange', () => {
+    if (state.mode === 'nasa' && (location.hash === '#sun' || location.hash === '#from-sun')) {
+      setCameraView('sun', location.hash === '#from-sun');
+    }
+  });
+  requestAnimationFrame(animate);
+}
+</script>
+</body>
+</html>

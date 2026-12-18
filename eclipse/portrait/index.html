@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nullarium · Trái Đất và Mặt Trăng</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#02050a;color:#f3f7ff;font:14px system-ui,sans-serif;overflow:hidden}
+  canvas{position:fixed;inset:0;cursor:grab;touch-action:none}
+  canvas:active{cursor:grabbing}
+  header,footer{position:fixed;left:4vw;right:4vw;display:flex;align-items:center;justify-content:space-between;gap:16px;pointer-events:none}
+  header{top:4vh}footer{bottom:4vh}
+  strong{font:600 13px ui-monospace,Consolas,monospace;letter-spacing:.22em;display:flex;align-items:center;gap:12px}
+  strong:before{content:"";width:21px;height:21px;border:1.5px solid #b7ecff;border-radius:50%;box-shadow:inset -5px -2px 3px #90dbff,0 0 15px #4caaff55}
+  nav,.bar,button,label{display:flex;align-items:center;pointer-events:auto}
+  nav,.bar{border-radius:30px;border:1px solid #a2ccfc33;background:#0a111df0;padding:4px;gap:3px}
+  button{border:0;font:600 13px system-ui;background:transparent;color:#b7c6db;cursor:pointer;border-radius:25px;padding:10px 17px;white-space:nowrap}
+  button:hover{color:white;background:#24354a}button[aria-pressed=true]{color:#07111c;background:#b4e5ff}
+  label{padding:0 13px;gap:12px;color:#dce8fb;font-size:13px}
+  input{cursor:ew-resize;accent-color:#a1dbff;width:clamp(92px,12vw,166px)}
+  small{color:#97a9c0;font-size:12px}
+  #info{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+  #info:empty{display:none}
+  #sources{position:fixed;right:4vw;bottom:calc(4vh + 59px);font:11px Consolas,monospace;letter-spacing:.06em;color:#98a9bf}
+  a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}
+  @media(max-width:920px){small{display:none}footer{justify-content:center}#sources{bottom:calc(4vh + 62px);right:50%;transform:translateX(50%);white-space:nowrap}}
+  @media(max-width:600px){
+    header,footer{left:10px;right:10px;gap:6px}
+    header{top:18px}footer{bottom:18px;flex-wrap:wrap}
+    button{padding:10px 12px;font-size:12px}
+    strong{letter-spacing:.12em;font-size:11px;gap:6px}strong:before{width:15px;height:15px}
+    #sources{bottom:125px;font-size:10px}
+    .bar{width:max-content}label{font-size:12px}
+  }
+  @media(max-height:540px){#sources,small{display:none}header{top:8px}footer{bottom:8px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<canvas aria-label="Kéo để xoay, cuộn hoặc chụm hai ngón để thu phóng"></canvas>
+<header>
+  <strong>NULLARIUM</strong>
+  <nav aria-label="Thiên thể">
+    <button id="earth" aria-pressed="true">Trái Đất</button>
+    <button id="moon" aria-pressed="false">Mặt Trăng</button>
+  </nav>
+</header>
+<div id="info" role="status">Đang tải bản đồ NASA…</div>
+<div id="sources"></div>
+<footer>
+  <nav aria-label="Vật liệu">
+    <button id="old" aria-pressed="false">Bản gốc</button>
+    <button id="new" aria-pressed="true">Bản mới</button>
+  </nav>
+  <small>Kéo để xoay · Cuộn để thu phóng</small>
+  <div class="bar">
+    <label>Góc nắng<input type="range" id="sun" min="0" max="175" value="63"></label>
+    <button id="spin" aria-pressed="false">Tự xoay</button>
+    <button id="reset" title="Đặt lại góc nhìn" aria-label="Đặt lại góc nhìn">↺</button>
+  </div>
+</footer>
+<script type="module" src="./viewer.js"></script>
+</html>
