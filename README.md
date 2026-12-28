@@ -9,6 +9,7 @@ Interactive 3D simulations behind the **Nullarium** YouTube channel (`https://nu
 - `/ep01/` (`ep01/index.html`) — Episode 01: *The Tragedy of the Commons* (`commons-sim.js`).
 - `/ep02/` (`ep02/index.html`) — Episode 02: *Altruistic Punishment & Free-Riders* (`punishment-sim.js`).
 - `/ep03/` (`ep03/index.html`) — Episode 03: *Reputation, Gossip & The Witch-Hunt Trap* (`reputation-sim.js`).
+- `/ep04/` — [The Fair Coin Experiment](https://nullarium.dev/ep04/) and [video](https://youtu.be/1WLI8bfVn1M). Uses `yardsale-sim.js`, the film's deterministic model. The opening is round 20 of seed 42. Three.js r170 is served locally under its MIT license.
 
 ## Local Preview
 

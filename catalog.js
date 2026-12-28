@@ -41,8 +41,24 @@ export const DISCIPLINES = [
 
 export const EXPERIMENTS = [
   {
-    id: 'ep03',
+    id: 'ep04',
     featured: true,
+    status: 'live',
+    disciplines: ['gametheory'],
+    code: 'LAB 04 · GAME THEORY',
+    title: 'The Fair Coin Experiment',
+    summary:
+      'Blue and Orange are just 81 cents apart. Who would you back? Follow 1,000 Lums through a million coin flips, then replay the same flips with a shared pot.',
+    highlights: ['1,000 Lums', '$100 each', '1,000,000 flips'],
+    cover: './ep04/cover.jpg',
+    coverAlt: 'One Lum sits on a mountain of coins while another holds a single coin.',
+    labUrl: './ep04/',
+    videoUrl: 'https://youtu.be/1WLI8bfVn1M',
+    videoLabel: 'Watch the video',
+    tags: ['Yard-Sale Model', 'Wealth inequality'],
+  },
+  {
+    id: 'ep03',
     status: 'live',
     disciplines: ['biology', 'gametheory'],
     code: 'LAB 03 · EPISODE 03',
@@ -90,17 +106,6 @@ export const EXPERIMENTS = [
     videoUrl: 'https://youtu.be/_N5RfmfXams',
     videoLabel: 'Watch Episode 1',
     tags: ['Dispersal & Kinship', 'Agent-Based', 'Three.js 3D'],
-  },
-  {
-    id: 'ep04-teaser',
-    status: 'upcoming',
-    disciplines: ['gametheory'],
-    code: 'NEXT · EPISODE 04',
-    title: 'The Fair Coin-Flip Wealth Paradox',
-    summary:
-      '1,000 identical agents start with 100 coins each and play pure 50/50 fair coin flips — zero greed, zero mistakes, zero lies. Surely it stays equal?',
-    artType: 'coins',
-    tags: ['Stochastic Physics', 'Inequality', 'In Production'],
   },
   {
     id: 'phys-sandbox',

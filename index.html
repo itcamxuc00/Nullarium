@@ -13,9 +13,9 @@
 <meta property="og:url" content="https://nullarium.dev/">
 <meta property="og:title" content="Nullarium · Re-running reality in code">
 <meta property="og:description" content="Interactive 3D simulations across Biology, Game Theory, Physics, and Chemistry. Run every experiment live in your browser.">
-<meta property="og:image" content="https://nullarium.dev/ep03-cover.png">
-<meta property="og:image:width" content="1280">
-<meta property="og:image:height" content="720">
+<meta property="og:image" content="https://nullarium.dev/ep04/cover.jpg">
+<meta property="og:image:width" content="1664">
+<meta property="og:image:height" content="936">
 <meta property="og:image:alt" content="Nullarium interactive 3D science simulations.">
 <meta property="og:locale" content="en_US">
 
@@ -23,7 +23,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Nullarium · Re-running reality in code">
 <meta name="twitter:description" content="Interactive 3D science simulations across Biology, Game Theory, Physics, and Chemistry.">
-<meta name="twitter:image" content="https://nullarium.dev/ep03-cover.png">
+<meta name="twitter:image" content="https://nullarium.dev/ep04/cover.jpg">
 
 <meta name="theme-color" content="#060a13">
 <link rel="icon" type="image/png" sizes="48x48" href="./favicon-48.png">
@@ -651,12 +651,12 @@
     <h1>Re-running reality in code.</h1>
     <p>Interactive 3D simulations across biology, game theory, physics, and chemistry — tweak the parameters, push past the tipping point, and watch what emerges live in your browser.</p>
     <div class="hero-actions">
-      <a class="btn btn-primary" href="./ep03/">Launch Latest Lab (Ep. 03) →</a>
-      <a class="btn btn-yt" href="https://youtu.be/3Vciev4uxpA" target="_blank" rel="noopener">▶ Watch Episode 3</a>
+      <a class="btn btn-primary" href="./ep04/">Launch Fair Coin Lab →</a>
+      <a class="btn btn-yt" href="https://youtu.be/1WLI8bfVn1M" target="_blank" rel="noopener">▶ Watch the video</a>
     </div>
   </section>
 
-  <!-- Featured Episode 03 Spotlight -->
+  <!-- Featured lab -->
   <section aria-label="Featured simulation" id="spotlightMount"></section>
 
   <!-- Disciplines Gateway -->
@@ -688,7 +688,7 @@
 </div>
 
 <script type="module">
-import { DISCIPLINES, EXPERIMENTS } from './catalog.js';
+import { DISCIPLINES, EXPERIMENTS } from './catalog.js?v=ep04';
 
 const discMap = Object.fromEntries(DISCIPLINES.map(d => [d.id, d]));
 let activeFilter = 'all';

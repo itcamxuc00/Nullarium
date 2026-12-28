@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>The Fair Coin Experiment · Nullarium</title>
+    <meta
+      name="description"
+      content="Run a million coin flips with 1,000 Lums. Track Blue and Orange, change the stakes and replay a world with a common pot."
+    />
+    <link rel="canonical" href="https://nullarium.dev/ep04/" />
+    <meta name="theme-color" content="#070e19" />
+    <meta property="og:title" content="The Fair Coin Experiment · Nullarium" />
+    <meta
+      property="og:description"
+      content="1,000 Lums. $100 each. One million coin flips. Who are you backing?"
+    />
+    <meta property="og:url" content="https://nullarium.dev/ep04/" />
+    <meta property="og:image" content="https://nullarium.dev/ep04/cover.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../favicon-48.png" />
+    <link rel="stylesheet" href="./lab.css" />
+    <link rel="modulepreload" href="./scene.js" />
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a class="brand" href="../"><img src="../logo.png" width="30" height="30" alt="" />NULLARIUM</a>
+        <a class="back" href="../#experiments">All labs</a>
+        <button id="share">
+          <svg viewBox="0 0 24 24">
+            <path d="M10 14l4-4m-6 0 5-5a4.3 4.3 0 1 1 6 6l-3 3m0 0-5 5a4.3 4.3 0 1 1-6-6l3-3" /></svg
+          ><span>Share</span>
+        </button>
+        <a class="watch" href="https://youtu.be/1WLI8bfVn1M" target="_blank" rel="noopener"
+          ><svg viewBox="0 0 24 24">
+            <rect x="1" y="4" width="22" height="16" rx="5" fill="#ff5361" stroke="none" />
+            <path d="M10 8v8l6-4z" stroke="none" fill="white" /></svg
+          >Watch video</a
+        >
+      </nav>
+    </header>
+    <main>
+      <div class="intro">
+        <div>
+          <div class="eyebrow">Game theory <span>/</span> Lab 04</div>
+          <h1>The Fair Coin Experiment</h1>
+          <p>1,000 Lums. One million flips. How much does luck matter?</p>
+        </div>
+        <button id="help">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 16v-5m0-3v-.25" /></svg
+          >How it works
+        </button>
+      </div>
+      <div class="layout">
+        <section class="panel stage" aria-label="Live simulation">
+          <div id="arena">
+            <div class="views">
+              <button id="duo" aria-pressed="true">Blue &amp; Orange</button
+              ><button id="world" aria-pressed="false">All 1,000</button>
+            </div>
+            <div id="status">Paused</div>
+            <div id="scene"></div>
+            <div id="scores">
+              <div class="blue">
+                <div class="label"><i></i>Blue <small>#369</small></div>
+                <strong id="blue"></strong><span id="blueRecord"></span>
+              </div>
+              <div class="orange">
+                <div class="label"><i></i>Orange <small>#70</small></div>
+                <strong id="orange"></strong><span id="orangeRecord"></span>
+              </div>
+            </div>
+            <div id="inspect" hidden>Tap a Lum to inspect its balance</div>
+          </div>
+          <div class="transport">
+            <div class="progress">
+              <span>Round <b id="round"></b> / 2,000</span><span id="flips"></span>
+            </div>
+            <input id="seek" type="range" min="0" max="2000" value="20" aria-label="Round" />
+            <div class="actions">
+              <button class="primary" id="play">
+                <svg viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor" /></svg><span>Play</span>
+              </button>
+              <button id="reset" title="Back to round zero" aria-label="Back to round zero">
+                <svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" /></svg>
+              </button>
+              <button id="step" title="Next round" aria-label="Next round">
+                <svg viewBox="0 0 24 24"><path d="M6 5v14l10-7zM19 5v14" /></svg>
+              </button>
+              <select id="speed" aria-label="Playback speed">
+                <option value="1">1×</option>
+                <option value="5">5×</option>
+                <option value="20" selected>20×</option>
+                <option value="100">100×</option>
+                <option value="500">500×</option>
+              </select>
+              <button id="finish">
+                Skip to end <svg viewBox="0 0 24 24"><path d="M5 6l6 6-6 6m8-12 6 6-6 6" /></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+        <aside>
+          <section class="panel rules">
+            <div class="row">
+              <h2>Game rules</h2>
+              <button id="original">Video setup</button>
+            </div>
+            <label for="mode">Scenario</label>
+            <select id="mode">
+              <option value="base">Fair coin</option>
+              <option value="pot">Shared pot · 0.5% of wealth</option>
+              <option value="trade">Shared pot · 20% of winnings</option>
+              <option value="head">One Lum starts with 10×</option>
+              <option value="skill">50 Lums get 51% odds</option>
+              <option value="strong">50 Lums get 60% odds</option>
+            </select>
+            <p id="rule"></p>
+            <div class="row">
+              <label for="stake">Stake <span>of smaller balance</span></label
+              ><output id="percent" for="stake"></output>
+            </div>
+            <input type="range" id="stake" min="5" max="50" step="5" value="20" />
+            <div class="row seed">
+              <label for="seed">World seed</label>
+              <input
+                type="number"
+                id="seed"
+                min="0"
+                max="4294967295"
+                inputmode="numeric"
+                required
+                value="42"
+              />
+              <button id="shuffle" aria-label="Random seed" title="Random seed">
+                <svg viewBox="0 0 24 24">
+                  <rect x="3" y="3" width="18" height="18" rx="4" />
+                  <path stroke-width="3" d="M8 8h.01M16 16h.01M12 12h.01M8 16h.01M16 8h.01" />
+                </svg>
+              </button>
+            </div>
+          </section>
+          <section class="panel stats">
+            <div class="row">
+              <h2>World stats</h2>
+              <small>1,000 Lums</small>
+            </div>
+            <dl>
+              <div>
+                <dt>Median balance</dt>
+                <dd id="median"></dd>
+              </div>
+              <div>
+                <dt>Below $1</dt>
+                <dd id="poor"></dd>
+              </div>
+              <div>
+                <dt>Top 1% share</dt>
+                <dd id="shareTop"></dd>
+              </div>
+              <div>
+                <dt>Richest Lum</dt>
+                <dd id="rich"></dd>
+              </div>
+            </dl>
+            <div id="extra" hidden></div>
+          </section>
+        </aside>
+        <section class="panel history">
+          <div class="row">
+            <h2>Balance history</h2>
+            <div class="legend">
+              <span class="blue"><i></i>Blue</span><span class="orange"><i></i>Orange</span>
+            </div>
+          </div>
+          <canvas
+            id="plot"
+            height="160"
+            aria-label="Balances for Blue and Orange up to the current round"
+          ></canvas>
+          <div class="jumps" id="jumps"><small>Jump to round</small></div>
+        </section>
+      </div>
+      <footer>
+        <a href="../#experiments">← All labs</a
+        ><a href="../yardsale-sim.js" target="_blank" rel="noopener">Simulation code ↗</a>
+      </footer>
+    </main>
+    <dialog id="about">
+      <form method="dialog"><button aria-label="Close">✕</button></form>
+      <div class="eyebrow">Yard-Sale Model</div>
+      <h2>How it works</h2>
+      <p>
+        Every Lum starts with $100 in the fair game. Each flip picks two different Lums at random. The loser
+        pays the winner a fraction of the smaller balance. With $10 and $1,000 at a 20% stake, either player
+        can win or lose $2.
+      </p>
+      <p>
+        One round is 500 flips. A Lum can play more than once or sit out a round. The total stays at $100,000.
+        No new money enters the world.
+      </p>
+      <p>
+        Blue and Orange play against random opponents. The coin and stacks illustrate the game. The balances
+        and records come from the simulation, with rounding only for display.
+      </p>
+      <p>
+        The video follows two handpicked Lums in world 42, chosen for the richest winner across 50 worlds. The
+        lab opens at round 20. Change the rules to replay to the same round. For a fixed seed the shared pot
+        keeps every pair and winner intact.
+      </p>
+      <p>
+        At 1× the game advances one round per second. Drag the timeline to explore. In the world view, tap a
+        Lum to see its wallet.
+      </p>
+    </dialog>
+    <noscript>Enable JavaScript to run this simulation.</noscript>
+    <script type="module" src="./lab.js"></script>
+  </body>
+</html>
